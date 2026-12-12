@@ -35,6 +35,7 @@ export interface SchoolFlow {
 		points: number | null;
 		weights: Weight[];
 		start: Weight[] | null;
+		prs?: { open: number; merged: number; closed: number };
 	}[];
 }
 
@@ -216,6 +217,33 @@ function WeightBar({
 	);
 }
 
+const PR_STATES = [
+	{ key: "merged", label: "マージ済み", color: "var(--color-status-done)" },
+	{ key: "open", label: "オープン", color: "var(--color-accent)" },
+	{ key: "closed", label: "クローズ", color: "var(--color-text-muted)" },
+] as const;
+
+/** The PR count and states of a PBI (its own PRs and its Tasks'). */
+function PrCounts({ prs }: { prs?: { open: number; merged: number; closed: number } }) {
+	const total = prs ? prs.open + prs.merged + prs.closed : 0;
+	if (!prs || total === 0) return <div class="text-xs text-text-muted">—</div>;
+	return (
+		<div class="flex items-center gap-2 text-xs text-text-muted" data-prs={total}>
+			<span>PR {total}</span>
+			{PR_STATES.filter((s) => prs[s.key] > 0).map((s) => (
+				<span
+					key={s.key}
+					class="inline-flex items-center gap-[2px]"
+					title={`${s.label} ${prs[s.key]}`}
+				>
+					<span class="inline-block w-2 h-2 rounded-full" style={{ background: s.color }} />
+					{prs[s.key]}
+				</span>
+			))}
+		</div>
+	);
+}
+
 function Weights({ pbis }: { pbis: SchoolFlow["pbis"] }) {
 	const colors = new Map<string, string>();
 	for (const p of pbis)
@@ -225,7 +253,7 @@ function Weights({ pbis }: { pbis: SchoolFlow["pbis"] }) {
 	return (
 		<div
 			class="grid gap-y-2 gap-x-4 items-center"
-			style={{ gridTemplateColumns: "minmax(0,2fr) 3rem minmax(0,3fr)" }}
+			style={{ gridTemplateColumns: "minmax(0,2fr) 3rem 5rem minmax(0,3fr)" }}
 		>
 			{pbis.map((p) => {
 				const changed = p.start !== null && p.start.length > 0 && !sameWeights(p.start, p.weights);
@@ -237,6 +265,7 @@ function Weights({ pbis }: { pbis: SchoolFlow["pbis"] }) {
 						<div class="text-xs text-text-muted text-right">
 							{p.points === null ? "—" : `${fmt(p.points)} SP`}
 						</div>
+						<PrCounts prs={p.prs} />
 						<div class="flex flex-col gap-1">
 							<WeightBar weights={p.weights} colors={colors} />
 							{changed && (
