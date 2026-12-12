@@ -13,11 +13,13 @@ import { seedSchoolDefaults } from "../seed";
 // biome-ignore lint/suspicious/noExplicitAny: response bodies are checked field by field
 type Json = any;
 let headers: Record<string, string>;
+let fixture: Awaited<ReturnType<typeof seedFixture>>;
 let n = 0;
 const rid = () => `test-request-${Date.now()}-${++n}`;
 
 beforeEach(async () => {
 	const f = await seedFixture({ role: "admin" });
+	fixture = f;
 	await seedDefaultTaskTypes(env.DB, f.workspace.id);
 	await seedDefaultTaskStatuses(env.DB, f.workspace.id);
 	await seedDefaultCustomFields(env.DB, f.workspace.id);
@@ -237,5 +239,136 @@ describe("school scrum record (/bot/scrum)", () => {
 	it("is the same record at /api/school/scrum", async () => {
 		await write({ requestId: rid(), ops: plan.slice(0, 2) }, "/api/school/scrum");
 		expect((await read()).body.pbis.map((p: Json) => p.ref)).toEqual(["p1"]);
+	});
+
+	it("updates a record brought in by the import (ideaboost_ref, Sprint <n>) instead of adding one", async () => {
+		// The shape scripts/scrum-import-laminar.mjs leaves: project SCRUM, project text fields,
+		// a sprint named "Sprint 14" with no school row, a story keyed by ideaboost_ref.
+		const api = (method: string, path: string, body?: unknown) =>
+			SELF.fetch(`http://localhost${path}`, {
+				method,
+				headers,
+				body: body === undefined ? undefined : JSON.stringify(body),
+			}).then(async (r) => ({ status: r.status, body: (await r.json()) as Json }));
+		const proj = await api("POST", "/api/projects", { name: "学校のスクラム", key: "SCRUM" });
+		expect(proj.status).toBe(201);
+		for (const [key, label] of [
+			["ideaboost_ref", "IdeaBoost ref"],
+			["github_assignees", "担当（GitHub）"],
+		]) {
+			await env.DB.prepare(
+				"INSERT INTO custom_field_definitions (id, workspace_id, project_id, key, label, type, created_at) VALUES (?, ?, ?, ?, ?, 'text', 0)"
+			)
+				.bind(crypto.randomUUID(), fixture.workspace.id, proj.body.id, key, label)
+				.run();
+		}
+		const sprint = await api("POST", "/api/sprints", {
+			projectId: proj.body.id,
+			name: "Sprint 14",
+			startDate: Date.parse("2026-12-01T00:00:00+09:00") / 1000,
+			endDate: Date.parse("2026-12-15T23:59:59+09:00") / 1000,
+		});
+		const story = await api("POST", "/api/issues", {
+			projectId: proj.body.id,
+			title: "架空の取り込み済み PBI",
+			type: "story",
+			sprintId: sprint.body.id,
+			customFields: { ideaboost_ref: "github:1943", github_assignees: "octocat", story_points: 3 },
+		});
+		expect(story.status).toBe(201);
+
+		const before = await read("?sprint=14");
+		expect(before.body.sprints).toEqual([
+			{ number: 14, title: "Sprint 14", start: "2026-12-01", review: "2026-12-15", goal: "" },
+		]);
+		expect(before.body.pbis[0]).toMatchObject({
+			ref: "github:1943",
+			points: 3,
+			assignees: ["octocat"],
+		});
+
+		const w = await write({
+			requestId: rid(),
+			ops: [
+				{ op: "sprint", number: 14, goal: "架空の目標" },
+				{ op: "pbi", ref: "github:1943", points: 5, title: "架空の取り込み済み PBI" },
+				{ op: "task", ref: "github:2000", pbi: "github:1943", title: "架空のタスク", estimate: 1 },
+			],
+			read: { sprint: 14 },
+		});
+		expect(w.status).toBe(200);
+		expect(w.body.results.map((r: Json) => [r.created, r.changed])).toEqual([
+			[false, ["goal"]],
+			[false, ["points"]],
+			[true, []],
+		]);
+		const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM issues WHERE project_id = ?")
+			.bind(proj.body.id)
+			.first<{ n: number }>();
+		expect(count?.n).toBe(2);
+		const sprints = await env.DB.prepare("SELECT COUNT(*) AS n FROM sprints WHERE project_id = ?")
+			.bind(proj.body.id)
+			.first<{ n: number }>();
+		expect(sprints?.n).toBe(1);
+		expect(w.body.snapshot.tasks[0]).toMatchObject({
+			ref: "github:2000",
+			pbi: "github:1943",
+			sprint: 14,
+		});
+		expect(w.body.snapshot.summary[0]).toMatchObject({ pbis: 1, points: 5, tasks: 1, hours: 1 });
+	});
+
+	it("clears points, estimate and assignees when told to", async () => {
+		await write({ requestId: rid(), ops: plan });
+		const w = await write({
+			requestId: rid(),
+			ops: [
+				{ op: "pbi", ref: "p1", points: null, size: null },
+				{ op: "task", ref: "t1", estimate: null, assignees: [] },
+			],
+			read: { sprint: 3 },
+		});
+		expect(w.body.results.map((r: Json) => r.changed)).toEqual([
+			["points", "size"],
+			["assignees", "estimate"],
+		]);
+		const s = w.body.snapshot;
+		expect(s.pbis.find((p: Json) => p.ref === "p1")).toMatchObject({ points: null, size: null });
+		expect(s.tasks.find((t: Json) => t.ref === "t1")).toMatchObject({
+			estimate: null,
+			assignees: [],
+		});
+		expect(s.summary[0]).toMatchObject({ points: 3, pointsUnset: 2, hours: 3.5, hoursUnset: 2 });
+	});
+
+	it("keeps 壁打ち中 apart from 着手可能", async () => {
+		await write({
+			requestId: rid(),
+			ops: [
+				plan[0],
+				{ op: "pbi", ref: "a", sprint: 3, title: "架空 A", status: "壁打ち中" },
+				{ op: "pbi", ref: "b", sprint: 3, title: "架空 B", status: "着手可能" },
+			],
+		});
+		const r = await read();
+		expect(r.body.pbis.map((p: Json) => [p.ref, p.status])).toEqual([
+			["a", "壁打ち中"],
+			["b", "着手可能"],
+		]);
+	});
+
+	it("sets Laminar's assignees from logins once school_people has them", async () => {
+		await read(); // creates the school tables
+		await env.DB.prepare(
+			"INSERT INTO school_people (workspace_id, login, user_id) VALUES (?, ?, ?)"
+		)
+			.bind(fixture.workspace.id, "octocat", fixture.user.id)
+			.run();
+		const w = await write({ requestId: rid(), ops: plan });
+		expect(w.status).toBe(200);
+		const rows = await env.DB.prepare(
+			"SELECT ia.user_id FROM issue_assignees ia JOIN custom_field_values v ON v.issue_id = ia.issue_id WHERE v.value = 't1'"
+		).all<{ user_id: string }>();
+		expect(rows.results.map((r) => r.user_id)).toEqual([fixture.user.id]);
 	});
 });

@@ -1,9 +1,13 @@
 // The school scrum record on top of Projektor's own data (ADR 032 of ideaboost-whiteboard,
 // moved here). PBIs and Tasks are ordinary issues (types story / task) in one project, sprints
 // are ordinary sprints, points and estimates are the story_points / estimate_hours custom
-// fields, so the Projektor UI shows and edits the same data. What Projektor has no place for
-// (the bot's refs, sprint numbers, the team's status words, logins, genre, order, the first
-// weights of a sprint, request replay) lives in the school_* tables below.
+// fields, so the Projektor UI shows and edits the same data.
+// The bot's ref is the `ideaboost_ref` field and the GitHub logins are the `github_assignees`
+// field, the same keys scripts/scrum-import-laminar.mjs (ideaboost-whiteboard) used to bring the
+// board's record in, so writing an imported ref updates that issue instead of adding a second
+// one. A sprint is its school_sprints row, or else the project's sprint named "Sprint <n>".
+// What Projektor has no place for (genre, order, the status before closing, a task's own
+// sprint, the first weights of a sprint, request replay, login → user) lives in school_* tables.
 //
 // All-or-nothing: every op is checked against a simulated copy of the record before anything is
 // written, so a bad op (unknown parent, stale revision, bad shape) leaves nothing behind. The
@@ -16,6 +20,7 @@ import { createIssue, updateIssue } from "../../services/issues";
 import { createProject } from "../../services/projects";
 import { createSprint, updateSprint } from "../../services/sprints";
 import type { ServiceCtx } from "../../services/types";
+import { seedSchoolDefaults } from "../seed";
 import {
 	type ScrumOp,
 	ScrumOpSchema,
@@ -29,7 +34,7 @@ export const SCHOOL_PROJECT = { key: "SCRUM", name: "学校のスクラム" } as
 /** Projektor status key for each school status word. */
 const LABEL_TO_KEY: Record<StatusLabel, string> = {
 	未整理: "backlog",
-	壁打ち中: "todo",
+	壁打ち中: "discussing",
 	着手可能: "todo",
 	作業中: "in_progress",
 	レビュー中: "in_review",
@@ -38,6 +43,7 @@ const LABEL_TO_KEY: Record<StatusLabel, string> = {
 };
 const KEY_TO_LABEL: Record<string, StatusLabel> = {
 	backlog: "未整理",
+	discussing: "壁打ち中",
 	todo: "着手可能",
 	in_progress: "作業中",
 	in_review: "レビュー中",
@@ -51,6 +57,9 @@ const TABLES = [
 	`CREATE TABLE IF NOT EXISTS school_items (issue_id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, kind TEXT NOT NULL, ref TEXT, status_label TEXT, prev_label TEXT, assignees TEXT NOT NULL DEFAULT '[]', genre TEXT, rank REAL, own_sprint INTEGER NOT NULL DEFAULT 0)`,
 	`CREATE UNIQUE INDEX IF NOT EXISTS school_items_ref ON school_items (workspace_id, ref)`,
 	`CREATE TABLE IF NOT EXISTS school_requests (workspace_id TEXT NOT NULL, id TEXT NOT NULL, hash TEXT NOT NULL, state TEXT NOT NULL, result TEXT, at INTEGER NOT NULL, PRIMARY KEY (workspace_id, id))`,
+	// GitHub login → Laminar user, filled in D1 only (never in code or git). Empty is fine: the
+	// logins still live in github_assignees, and Projektor's assignees are left alone.
+	`CREATE TABLE IF NOT EXISTS school_people (workspace_id TEXT NOT NULL, login TEXT NOT NULL, user_id TEXT NOT NULL, PRIMARY KEY (workspace_id, login))`,
 	`CREATE TABLE IF NOT EXISTS school_locks (workspace_id TEXT PRIMARY KEY, until INTEGER NOT NULL)`,
 	`CREATE TABLE IF NOT EXISTS school_baselines (workspace_id TEXT NOT NULL, sprint INTEGER NOT NULL, at INTEGER NOT NULL, actor TEXT NOT NULL, snapshot TEXT NOT NULL, PRIMARY KEY (workspace_id, sprint))`,
 ];
@@ -94,7 +103,6 @@ interface Row {
 	updated_at: number;
 	type_key: string | null;
 	ref: string | null;
-	status_label: string | null;
 	prev_label: string | null;
 	assignees: string | null;
 	genre: string | null;
@@ -138,12 +146,17 @@ export interface ScrumSnapshot {
 	summary: ReturnType<typeof sprintSummary>[];
 }
 
-function labelOf(r: Pick<Row, "status" | "status_label">): StatusLabel {
-	const stored = r.status_label as StatusLabel | null;
-	if (stored && LABEL_TO_KEY[stored] === r.status) return stored;
+function labelOf(r: Pick<Row, "status">): StatusLabel {
 	return KEY_TO_LABEL[r.status] ?? "未整理";
 }
 const num = (v: string | null) => (v === null || v === "" ? null : Number(v));
+const logins = (v: string | null) =>
+	v
+		? v
+				.split(",")
+				.map((s) => s.trim())
+				.filter(Boolean)
+		: [];
 
 async function project(ctx: ServiceCtx, create: boolean): Promise<string | null> {
 	const row = await ctx.db
@@ -154,29 +167,117 @@ async function project(ctx: ServiceCtx, create: boolean): Promise<string | null>
 	return (await createProject(ctx, { ...SCHOOL_PROJECT })).id;
 }
 
-async function load(ctx: ServiceCtx, projectId: string | null) {
-	const sprints = await ctx.db
+/** The custom fields the record lives in. ref and logins are text fields on the project. */
+const FIELD_KEYS = [
+	"story_points",
+	"estimate_hours",
+	"size",
+	"ideaboost_ref",
+	"github_assignees",
+] as const;
+type FieldKey = (typeof FIELD_KEYS)[number];
+const PROJECT_FIELDS = [
+	{ key: "ideaboost_ref", label: "IdeaBoost ref" },
+	{ key: "github_assignees", label: "担当（GitHub）" },
+] as const;
+
+/** One definition per key: the project's own if it has one, else the workspace's. */
+async function fieldIds(
+	ctx: ServiceCtx,
+	projectId: string | null,
+	create: boolean
+): Promise<Partial<Record<FieldKey, string>>> {
+	const defs = await ctx.db
 		.prepare(
-			`SELECT ss.number, ss.sprint_id, ss.start, ss.review, s.name, s.goal FROM school_sprints ss
-			 JOIN sprints s ON s.id = ss.sprint_id WHERE ss.workspace_id = ? ORDER BY ss.number`
+			`SELECT id, key, project_id FROM custom_field_definitions
+			 WHERE workspace_id = ? AND (project_id IS NULL OR project_id = ?) AND key IN (${FIELD_KEYS.map(() => "?").join(",")})
+			 ORDER BY project_id IS NULL, created_at`
 		)
-		.bind(ctx.workspaceId)
-		.all<{
-			number: number;
-			sprint_id: string;
-			start: string | null;
-			review: string | null;
-			name: string;
-			goal: string | null;
-		}>();
-	const field = (key: string) =>
-		`(SELECT v.value FROM custom_field_values v JOIN custom_field_definitions d ON d.id = v.field_id
-		  WHERE v.issue_id = i.id AND d.key = '${key}' AND d.workspace_id = i.workspace_id LIMIT 1)`;
+		.bind(ctx.workspaceId, projectId, ...FIELD_KEYS)
+		.all<{ id: string; key: FieldKey; project_id: string | null }>();
+	const ids: Partial<Record<FieldKey, string>> = {};
+	for (const d of defs.results) ids[d.key] ??= d.id;
+	if (create && projectId) {
+		for (const f of PROJECT_FIELDS) {
+			if (ids[f.key]) continue;
+			const id = crypto.randomUUID();
+			await ctx.db
+				.prepare(
+					"INSERT INTO custom_field_definitions (id, workspace_id, project_id, key, label, type, options, created_at) VALUES (?, ?, ?, ?, ?, 'text', NULL, ?)"
+				)
+				.bind(id, ctx.workspaceId, projectId, f.key, f.label, Math.floor(Date.now() / 1000))
+				.run();
+			ids[f.key] = id;
+		}
+	}
+	return ids;
+}
+
+const SPRINT_NAME = /^Sprint\s*(\d{1,3})$/i;
+const jstDay = (unix: number | null) =>
+	unix == null ? null : new Date(unix * 1000 + 9 * 3600_000).toISOString().slice(0, 10);
+
+interface SprintRow {
+	number: number;
+	sprint_id: string;
+	start: string | null;
+	review: string | null;
+	name: string;
+	goal: string | null;
+	mapped: boolean;
+}
+
+async function load(
+	ctx: ServiceCtx,
+	projectId: string | null,
+	ids: Partial<Record<FieldKey, string>>
+) {
+	const sprintRows = projectId
+		? await ctx.db
+				.prepare(
+					`SELECT s.id, s.name, s.goal, s.start_date, s.end_date, ss.number, ss.start, ss.review
+					 FROM sprints s LEFT JOIN school_sprints ss ON ss.sprint_id = s.id AND ss.workspace_id = s.workspace_id
+					 WHERE s.workspace_id = ? AND s.project_id = ?`
+				)
+				.bind(ctx.workspaceId, projectId)
+				.all<{
+					id: string;
+					name: string;
+					goal: string | null;
+					start_date: number | null;
+					end_date: number | null;
+					number: number | null;
+					start: string | null;
+					review: string | null;
+				}>()
+		: { results: [] };
+	const byNumber = new Map<number, SprintRow>();
+	for (const s of sprintRows.results) {
+		const n = s.number ?? Number(SPRINT_NAME.exec(s.name)?.[1] ?? Number.NaN);
+		if (!Number.isInteger(n)) continue;
+		const row: SprintRow = {
+			number: n,
+			sprint_id: s.id,
+			start: s.number != null ? s.start : jstDay(s.start_date),
+			review: s.number != null ? s.review : jstDay(s.end_date),
+			name: s.name,
+			goal: s.goal,
+			mapped: s.number != null,
+		};
+		// A mapped sprint wins over one that only has the name.
+		if (!byNumber.has(n) || row.mapped) byNumber.set(n, row);
+	}
+	const sprints = [...byNumber.values()].sort((a, b) => a.number - b.number);
+
+	const field = (key: FieldKey) =>
+		ids[key]
+			? `(SELECT v.value FROM custom_field_values v WHERE v.issue_id = i.id AND v.field_id = '${ids[key]}')`
+			: "NULL";
 	const rows = projectId
 		? await ctx.db
 				.prepare(
 					`SELECT i.id, i.number, i.title, i.body, COALESCE(ts.key, i.status) AS status, COALESCE(ts.category, i.status_category) AS status_category, i.sprint_id, i.parent_id, i.updated_at,
-					        tt.key AS type_key, si.ref, si.status_label, si.prev_label, si.assignees, si.genre, si.rank, si.own_sprint,
+					        tt.key AS type_key, COALESCE(${field("ideaboost_ref")}, si.ref) AS ref, si.prev_label, ${field("github_assignees")} AS assignees, si.genre, si.rank, si.own_sprint,
 					        ${field("story_points")} AS points, ${field("estimate_hours")} AS estimate, ${field("size")} AS size
 					 FROM issues i LEFT JOIN task_types tt ON tt.id = i.type_id LEFT JOIN task_statuses ts ON ts.id = i.status_id LEFT JOIN school_items si ON si.issue_id = i.id
 					 WHERE i.project_id = ? AND i.workspace_id = ? ORDER BY i.number`
@@ -184,7 +285,7 @@ async function load(ctx: ServiceCtx, projectId: string | null) {
 				.bind(projectId, ctx.workspaceId)
 				.all<Row>()
 		: { results: [] as Row[] };
-	return { sprints: sprints.results, rows: rows.results };
+	return { sprints, rows: rows.results };
 }
 
 function snapshotOf(
@@ -205,7 +306,7 @@ function snapshotOf(
 			status: labelOf(r),
 			state: closed ? "closed" : "open",
 			reason: !closed ? null : r.status_category === "cancelled" ? "not_planned" : "completed",
-			assignees: JSON.parse(r.assignees ?? "[]") as string[],
+			assignees: logins(r.assignees),
 			revision: r.updated_at,
 		};
 	};
@@ -269,7 +370,8 @@ export async function readScrum(ctx: ServiceCtx, raw: unknown): Promise<ScrumSna
 	const parsed = ScrumReadSchema.safeParse(raw ?? {});
 	if (!parsed.success) throw new ValidationError(parsed.error.flatten());
 	await ensureSchoolTables(ctx.db);
-	return snapshotOf(await load(ctx, await project(ctx, false)), parsed.data);
+	const projectId = await project(ctx, false);
+	return snapshotOf(await load(ctx, projectId, await fieldIds(ctx, projectId, false)), parsed.data);
 }
 
 // ─── Writing ──────────────────────────────────────────────────────────────────
@@ -391,8 +493,10 @@ async function writeLocked(
 	hash: string,
 	now: () => number
 ) {
-	const projectId = await project(ctx, true);
-	const data = await load(ctx, projectId);
+	await seedSchoolDefaults(ctx.db, ctx.workspaceId);
+	const projectId = (await project(ctx, true)) as string;
+	const ids = await fieldIds(ctx, projectId, true);
+	const data = await load(ctx, projectId, ids);
 	const plan = simulate(ops, data, now);
 
 	// Claim the request id before writing, so a crash mid-way leaves `result_unknown`.
@@ -405,7 +509,7 @@ async function writeLocked(
 	if (!claimed.meta.changes) throw ScrumError("result_unknown", 409);
 	let index = 0;
 	try {
-		await execute(ctx, projectId as string, plan, now, (i) => {
+		await execute(ctx, projectId, ids, plan, now, (i) => {
 			index = i;
 		});
 	} catch (e) {
@@ -467,7 +571,7 @@ function simulate(ops: ScrumOp[], data: Awaited<ReturnType<typeof load>>, now: (
 			body: r.body,
 			points: num(r.points),
 			estimate: num(r.estimate),
-			assignees: JSON.parse(r.assignees ?? "[]"),
+			assignees: logins(r.assignees),
 			genre: r.genre,
 			size: r.size,
 			rank: r.rank,
@@ -554,6 +658,7 @@ function simulate(ops: ScrumOp[], data: Awaited<ReturnType<typeof load>>, now: (
 					review: next.review,
 					name: next.title,
 					goal: next.goal,
+					mapped: cur?.mapped ?? false,
 					exists: true,
 				});
 				actions.push({ kind: "sprint", index, number: op.number, create: !cur, ...next });
@@ -699,6 +804,7 @@ function simulate(ops: ScrumOp[], data: Awaited<ReturnType<typeof load>>, now: (
 async function execute(
 	ctx: ServiceCtx,
 	projectId: string,
+	ids: Partial<Record<FieldKey, string>>,
 	plan: ReturnType<typeof simulate>,
 	now: () => number,
 	at: (index: number) => void
@@ -718,25 +824,58 @@ async function execute(
 	const saveItem = (it: SimItem) =>
 		ctx.db
 			.prepare(
-				`INSERT INTO school_items (issue_id, workspace_id, kind, ref, status_label, prev_label, assignees, genre, rank, own_sprint)
-				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-				 ON CONFLICT(issue_id) DO UPDATE SET ref = excluded.ref, status_label = excluded.status_label,
-				   prev_label = excluded.prev_label, assignees = excluded.assignees, genre = excluded.genre,
+				`INSERT INTO school_items (issue_id, workspace_id, kind, prev_label, genre, rank, own_sprint)
+				 VALUES (?, ?, ?, ?, ?, ?, ?)
+				 ON CONFLICT(issue_id) DO UPDATE SET prev_label = excluded.prev_label, genre = excluded.genre,
 				   rank = excluded.rank, own_sprint = excluded.own_sprint`
 			)
 			.bind(
 				it.issueId,
 				ctx.workspaceId,
 				it.kind,
-				it.ref,
-				it.label,
 				it.prevLabel,
-				JSON.stringify(it.assignees),
 				it.genre,
 				it.rank,
 				it.ownSprint ? 1 : 0
 			)
 			.run();
+	const people = new Map(
+		(
+			await ctx.db
+				.prepare("SELECT login, user_id FROM school_people WHERE workspace_id = ?")
+				.bind(ctx.workspaceId)
+				.all<{ login: string; user_id: string }>()
+		).results.map((r) => [r.login.toLowerCase(), r.user_id])
+	);
+	/** Projektor's own assignees follow the logins only once someone has filled school_people. */
+	const assigneeIds = (it: SimItem) =>
+		people.size
+			? it.assignees.flatMap((l) => {
+					const id = people.get(l.toLowerCase());
+					return id ? [id] : [];
+				})
+			: undefined;
+	/** The value each field should hold; null means "no value" (cleared). */
+	const values = (it: SimItem): Partial<Record<FieldKey, string | number | null>> =>
+		it.kind === "pbi"
+			? {
+					story_points: it.points,
+					size: it.size,
+					ideaboost_ref: it.ref,
+					github_assignees: it.assignees.length ? it.assignees.join(",") : null,
+				}
+			: {
+					estimate_hours: it.estimate,
+					ideaboost_ref: it.ref,
+					github_assignees: it.assignees.length ? it.assignees.join(",") : null,
+				};
+	const FIELD_OF: Record<string, FieldKey> = {
+		points: "story_points",
+		size: "size",
+		estimate: "estimate_hours",
+		assignees: "github_assignees",
+		ref: "ideaboost_ref",
+	};
 
 	for (const a of plan.actions) {
 		if (a.index >= 0) at(a.index);
@@ -767,21 +906,20 @@ async function execute(
 			} else {
 				const id = sprintIds.get(a.number) as string;
 				await updateSprint(ctx, id, { ...fields, goal: fields.goal ?? null, status });
+				// A sprint found by its name gets its row here, so the number sticks to it.
 				await ctx.db
 					.prepare(
-						"UPDATE school_sprints SET start = ?, review = ? WHERE workspace_id = ? AND number = ?"
+						`INSERT INTO school_sprints (workspace_id, number, sprint_id, start, review) VALUES (?, ?, ?, ?, ?)
+						 ON CONFLICT(workspace_id, number) DO UPDATE SET sprint_id = excluded.sprint_id, start = excluded.start, review = excluded.review`
 					)
-					.bind(a.start, a.review, ctx.workspaceId, a.number)
+					.bind(ctx.workspaceId, a.number, id, a.start, a.review)
 					.run();
 			}
 		} else if (a.kind === "item") {
 			const it = plan.items.get(a.key) as SimItem;
 			const parent = it.parent ? plan.items.get(it.parent) : undefined;
 			const sprintId = it.sprint != null ? (sprintIds.get(it.sprint) ?? null) : null;
-			const customFields: Record<string, unknown> =
-				it.kind === "pbi"
-					? { story_points: it.points, size: it.size }
-					: { estimate_hours: it.estimate };
+			const want = values(it);
 			const statusId = statusIds.get(LABEL_TO_KEY[it.label]);
 			if (a.create) {
 				const created = (await createIssue(ctx, {
@@ -792,9 +930,8 @@ async function execute(
 					statusId,
 					sprintId: sprintId ?? undefined,
 					parentId: parent?.issueId ?? undefined,
-					customFields: Object.fromEntries(
-						Object.entries(customFields).filter(([, v]) => v != null)
-					),
+					assigneeIds: assigneeIds(it),
+					customFields: Object.fromEntries(Object.entries(want).filter(([, v]) => v != null)),
 				})) as { id: string; number: number };
 				it.issueId = created.id;
 				it.number = created.number;
@@ -805,12 +942,32 @@ async function execute(
 				if (a.fields.has("status")) patch.statusId = statusId;
 				if (a.fields.has("sprint")) patch.sprintId = sprintId;
 				if (a.fields.has("pbi")) patch.parentId = parent?.issueId ?? null;
-				const cf: Record<string, unknown> = {};
-				if (a.fields.has("points")) cf.story_points = it.points;
-				if (a.fields.has("size")) cf.size = it.size;
-				if (a.fields.has("estimate")) cf.estimate_hours = it.estimate;
-				if (Object.keys(cf).length) patch.customFields = cf;
+				if (a.fields.has("assignees") && assigneeIds(it)) patch.assigneeIds = assigneeIds(it);
+				const set: Record<string, unknown> = {};
+				const clear: string[] = [];
+				for (const [name, key] of Object.entries(FIELD_OF)) {
+					if (!a.fields.has(name) || !(key in want)) continue;
+					const v = want[key];
+					if (v == null) {
+						if (ids[key]) clear.push(ids[key]);
+					} else set[key] = v;
+				}
+				if (Object.keys(set).length) patch.customFields = set;
 				if (Object.keys(patch).length) await updateIssue(ctx, it.issueId as string, patch);
+				// Projektor skips null custom fields (it cannot clear one), so an explicit null or []
+				// from the bot is deleted here, and the issue's revision moves with it.
+				if (clear.length) {
+					await ctx.db.batch([
+						ctx.db
+							.prepare(
+								`DELETE FROM custom_field_values WHERE issue_id = ? AND field_id IN (${clear.map(() => "?").join(",")})`
+							)
+							.bind(it.issueId, ...clear),
+						ctx.db
+							.prepare("UPDATE issues SET updated_at = MAX(updated_at, ?) WHERE id = ?")
+							.bind(Math.floor(now() / 1000), it.issueId),
+					]);
+				}
 			}
 			await saveItem(it);
 		} else if (a.kind === "rank") {
@@ -821,7 +978,7 @@ async function execute(
 				.bind(ctx.workspaceId, a.sprint)
 				.first();
 			if (!exists) {
-				const snap = snapshotOf(await load(ctx, projectId), { sprint: a.sprint });
+				const snap = snapshotOf(await load(ctx, projectId, ids), { sprint: a.sprint });
 				const pick = {
 					pbis: snap.pbis.map((p) => ({ ref: p.ref, id: p.id, points: p.points ?? null })),
 					tasks: snap.tasks.map((t) => ({
