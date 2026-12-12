@@ -39,9 +39,10 @@ export interface SchoolFlow {
 	}[];
 }
 
-const W = 560;
-const H = 200;
-const PAD = { l: 36, r: 12, t: 12, b: 24 };
+// Drawn about as wide as it is shown at PC width, so the labels stay near 12px.
+const W = 900;
+const H = 280;
+const PAD = { l: 52, r: 24, t: 12, b: 28 };
 const SEGMENT_COLORS = [
 	"var(--color-chart-seq-3)",
 	"var(--color-chart-secondary)",
@@ -72,11 +73,14 @@ function paths(values: (number | null)[], x: (i: number) => number, y: (v: numbe
 function Burndown({ days }: { days: FlowDay[] }) {
 	const scope = days.map((d) => (d.total === null ? null : d.total + (d.deferred ?? 0)));
 	const done = days.map((d) => d.done);
-	const max = Math.max(1, ...scope.map((v) => v ?? 0));
+	// A round top (10, 20, 50, 100, 200, ... steps of a quarter) so the ticks read as whole hours.
+	const top = Math.max(1, ...scope.map((v) => v ?? 0));
+	const step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500].find((s) => top / s <= 4) ?? 1000;
+	const max = Math.ceil(top / step) * step;
 	const n = Math.max(days.length - 1, 1);
 	const x = (i: number) => PAD.l + (i / n) * (W - PAD.l - PAD.r);
 	const y = (v: number) => PAD.t + (1 - v / max) * (H - PAD.t - PAD.b);
-	const ticks = [0, max / 2, max];
+	const ticks = Array.from({ length: Math.round(max / step) + 1 }, (_, i) => i * step);
 	const series = [
 		{ key: "scope", label: "範囲", color: "var(--color-accent)", values: scope },
 		{ key: "done", label: "済み", color: "var(--color-status-done)", values: done },
@@ -103,7 +107,7 @@ function Burndown({ days }: { days: FlowDay[] }) {
 							x={PAD.l - 6}
 							y={y(t) + 4}
 							text-anchor="end"
-							font-size="10"
+							font-size="12"
 							fill="var(--color-text-muted)"
 						>
 							{fmt(t)}h
@@ -116,7 +120,7 @@ function Burndown({ days }: { days: FlowDay[] }) {
 						x={x(i)}
 						y={H - 6}
 						text-anchor="middle"
-						font-size="10"
+						font-size="12"
 						fill="var(--color-text-muted)"
 					>
 						{md(d.date)}
