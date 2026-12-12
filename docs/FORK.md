@@ -26,6 +26,7 @@
 | `apps/api/src/index.ts` | `mountSchoolDaily` の import と `mountSchoolDaily(app)` の 1 行 | デイリーの API（`/api/school/daily`）を載せる |
 | `apps/api/src/test/migrations.ts` | `0085_school_daily.sql` の import と配列への 1 行 | 試験の D1 に学校の表を作る |
 | `apps/web/src/layouts/Base.astro` | サイドバーの `Daily` の 1 行、アイコンの型に `'daily'`、マイクのアイコンの SVG | サイドバーにデイリーの入口を 1 つ足す |
+| `bundle-budget.json` | 最初に読む JS・CSS の基準に `DailyScrum.js` と `daily.css` を足す | 上流の CI の容量検査は、基準に無いファイルを失敗にする。上流と合わせるときに衝突したら、上流側を取ってからこの行を足し直す |
 
 上流に無いファイル（足しただけ）: `apps/api/src/school/**`、`apps/web/src/school/**`、`apps/web/src/pages/daily.astro`、`packages/db/migrations/0085_school_daily.sql`、`deploy/ideaboost/**`、この文書。
 
