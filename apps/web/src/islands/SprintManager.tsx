@@ -1,4 +1,5 @@
 import { ArrowRightIcon, PlusIcon } from "@heroicons/react/24/outline";
+import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useState } from "preact/hooks";
 import {
 	currentProject,
@@ -6,10 +7,9 @@ import {
 	projectReady,
 	projectError as storeProjectError,
 } from "../lib/project-context";
-import type { ComponentChildren } from "preact";
 import { visibleGoal } from "../school/scrum/filters";
-import SchoolSprintPanel, { SCHOOL_PROJECT_KEY } from "../school/scrum/SchoolSprintPanel";
 import SchoolSprintList from "../school/scrum/SchoolSprintList";
+import SchoolSprintPanel, { SCHOOL_PROJECT_KEY } from "../school/scrum/SchoolSprintPanel";
 import { apiFetch } from "../utils/api-client";
 import { dateInputToUnix, formatUnixDate } from "../utils/date-input";
 import { issueUrl } from "../utils/issue-url";
@@ -739,24 +739,22 @@ export default function SprintManager({ workspaceSlug }: Props) {
 		);
 
 	return (
-		<>
-			<SprintManagerContent
-				project={project}
-				projects={projects}
-				isGlobal={isGlobal}
-				sprints={sprints}
-				createForm={createForm}
-				complete={complete}
-				velocity={velocity}
-				schoolTop={
-					<SchoolSprintPanel
-						projectKey={isGlobal ? undefined : project?.key}
-						sprintId={(sprints.find((s) => s.status === "active") ?? sprints.at(-1))?.id}
-						workspaceSlug={workspaceSlug}
-					/>
-				}
-			/>
-		</>
+		<SprintManagerContent
+			project={project}
+			projects={projects}
+			isGlobal={isGlobal}
+			sprints={sprints}
+			createForm={createForm}
+			complete={complete}
+			velocity={velocity}
+			schoolTop={
+				<SchoolSprintPanel
+					projectKey={isGlobal ? undefined : project?.key}
+					sprintId={(sprints.find((s) => s.status === "active") ?? sprints.at(-1))?.id}
+					workspaceSlug={workspaceSlug}
+				/>
+			}
+		/>
 	);
 }
 
