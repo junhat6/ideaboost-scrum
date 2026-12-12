@@ -17,7 +17,8 @@ export interface BudgetStorage {
 	get<T>(key: string): Promise<T | undefined>;
 	put<T>(key: string, value: T): Promise<void>;
 }
-const valid = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1_000_000;
+const valid = (n: unknown): n is number =>
+	typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1_000_000;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 export class AiBudgetStore {
