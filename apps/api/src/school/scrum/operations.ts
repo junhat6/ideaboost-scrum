@@ -12,7 +12,7 @@ const base = {
 export const schoolScrumOperations = [
 	defineOperation({
 		...base,
-		id: "scrum_read",
+		id: "get_scrum",
 		method: "GET",
 		path: "/api/school/scrum",
 		tier: "read",

@@ -6142,7 +6142,7 @@
 		},
 		"/api/school/scrum": {
 			"get": {
-				"operationId": "scrum_read",
+				"operationId": "get_scrum",
 				"tags": [
 					"school"
 				],

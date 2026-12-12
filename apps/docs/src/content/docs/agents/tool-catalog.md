@@ -276,7 +276,7 @@ running server.
 
 | Tool | Description | Kind |
 |------|-------------|------|
-| `scrum_read` | Read the school scrum record: sprints (number, title, start, review, goal), PBIs and Tasks (ref, id, status word, points/estimate, revision) and each sprint's summary (points, hours, done hours, unset counts; dropped items are left out) | read-only |
+| `get_scrum` | Read the school scrum record: sprints (number, title, start, review, goal), PBIs and Tasks (ref, id, status word, points/estimate, revision) and each sprint's summary (points, hours, done hours, unset counts; dropped items are left out) | read-only |
 | `scrum_write` | Write the school scrum record all-or-nothing. ops: sprint {number,title?,start?,review?,goal?}, pbi {ref\|id, sprint?, title?, body?, points?, status?, assignees?, genre?, size?, revision?}, task {ref\|id, pbi, sprint?, title?, body?, estimate?, status?, assignees?, revision?}, close {ref\|id, reason?}, reopen {ref\|id}, order {sprint, pbis:[ref]}, baseline {sprint}. An item with an unknown ref is created; a known ref is updated and `changed` lists what moved. status is one of 未整理・壁打ち中・着手可能・作業中・レビュー中・完了・見送り. Use a new requestId per write: the same body again returns alreadyProcessed, another body is request_id_reused. On result_unknown read the record before deciding to resend | write |
 
 <!-- gen-mcp-catalog:end -->
