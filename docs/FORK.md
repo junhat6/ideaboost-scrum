@@ -14,7 +14,7 @@
 - API・記録: `apps/api/src/school/`（デイリーは `apps/api/src/school/daily/`）。画面: `apps/web/src/school/`（デイリーは `apps/web/src/school/daily/`）。
 - 表は上流の `packages/db/src/schema` に足さず、`apps/api/src/school/**/schema.ts` に drizzle の定義を置く。SQL は `packages/db/migrations/NNNN_school_*.sql`。
 - 学校の表には外部キーを付けない（`ON DELETE` を付けると上流の FK 掃除の許可リストを書き換えることになるため）。どの読み書きも `workspace_id` で絞る。
-- 学校の機能は MCP に出さない画面用の REST（`/api/school/...`）にし、上流の operation 一覧・parity の試験に混ぜない。
+- 学校の画面用の口（`/api/school/daily`）は MCP に出さず、自前の小さな Hono アプリ（認証・workspace の middleware 込み）にまとめ、本体からは `app.all` 1 本で渡す。上流の operation 一覧・OpenAPI・その許可リストの試験に混ぜない（それらは上流の API の REST と MCP の揃いを守るためのもの）。エージェントにも使わせる学校の口（`/bot/scrum`・`scrum_read`/`scrum_write`）は operation として登録する。
 - 実名・メールアドレス・呼び名・Discord の ID は git に書かず、記録（D1）にだけ入れる。試験データは作り物だけ。
 
 ## 上流のファイルを書き換えた所

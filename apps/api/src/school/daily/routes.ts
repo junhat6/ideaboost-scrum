@@ -1,6 +1,11 @@
 // REST routes for the school daily scrum (fork-only), mounted at /api/school/daily by
 // mountSchoolDaily (one call in src/index.ts). The daily is a screen, not an agent tool,
 // so it has no MCP surface; all logic is in ./service.ts.
+//
+// These routes live in their own small Hono app with its own auth and workspace
+// middleware, and the main app hands it every /api/school/daily request with one
+// catch-all. That keeps them out of upstream's REST registry (operations, OpenAPI and its
+// allowlist test), which governs the REST/MCP parity of upstream's own API.
 import type { HonoEnv } from "@projektor/types";
 import type { Context, Hono, Next } from "hono";
 import { Hono as HonoApp } from "hono";
@@ -31,7 +36,15 @@ function handle(fn: (c: Context<HonoEnv>) => Promise<Response>) {
 	};
 }
 
-export const schoolDailyRouter = new HonoApp<HonoEnv>();
+export const schoolDailyRouter = new HonoApp<HonoEnv>().basePath(BASE);
+
+// An <img> can't send X-Workspace-Slug, so the avatar GET may name the workspace in ?workspace=.
+const queryWorkspace = async (c: Context<HonoEnv>, next: Next) => {
+	if (c.req.method === "GET") c.set("allowQueryWorkspaceFallback", true);
+	await next();
+};
+schoolDailyRouter.use("/avatars/*", queryWorkspace);
+schoolDailyRouter.use("*", authMiddleware, workspaceMiddleware);
 
 schoolDailyRouter.get(
 	"/",
@@ -108,12 +121,8 @@ schoolDailyRouter.get(
 
 /** Mount the daily on the app. Call once, after the upstream routes. */
 export function mountSchoolDaily(app: Hono<HonoEnv>) {
-	// An <img> can't send X-Workspace-Slug, so the avatar GET may name the workspace in ?workspace=.
-	app.use(`${BASE}/avatars/*`, async (c: Context<HonoEnv>, next: Next) => {
-		if (c.req.method === "GET") c.set("allowQueryWorkspaceFallback", true);
-		await next();
-	});
-	app.use(BASE, authMiddleware, workspaceMiddleware);
-	app.use(`${BASE}/*`, authMiddleware, workspaceMiddleware);
-	app.route(BASE, schoolDailyRouter);
+	const forward = (c: Context<HonoEnv>) =>
+		schoolDailyRouter.fetch(c.req.raw, c.env, c.executionCtx);
+	app.all(BASE, forward);
+	app.all(`${BASE}/*`, forward);
 }
