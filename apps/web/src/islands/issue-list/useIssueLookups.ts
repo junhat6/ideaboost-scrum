@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
-import { CURRENT_SPRINT } from "../../school/scrum/current-sprint";
+import { hasRememberedState, useRememberedState } from "../../lib/remembered-state";
+import { CURRENT_SPRINT, currentSprintId } from "../../school/scrum/current-sprint";
 import { apiFetch } from "../../utils/api-client";
 import { fetchAllIssues } from "../../utils/paginate";
 import type { Issue, TaskStatus } from "../board-utils";
@@ -16,11 +17,23 @@ function useSprintLookups(
 	filterProject: string,
 	filterSprintId: string
 ) {
-	const [sprints, setSprints] = useState<Array<{ id: string; name: string; status: string }>>([]);
+	// Laminar: remembered across tabs (lib/remembered-state.ts) — drawn at once on the
+	// next visit and replaced by the fetches below.
+	const sprintsKey = filterProject ? `issues:sprints:${filterProject}` : null;
+	const [sprints, setSprints] = useRememberedState<
+		Array<{ id: string; name: string; status: string }>
+	>(sprintsKey, []);
 	// Whether the active project's sprints have settled (success or failure), for the
 	// school project's "current sprint" filter (school/scrum/current-sprint.ts).
-	const [sprintsLoaded, setSprintsLoaded] = useState(false);
-	const [sprintDetail, setSprintDetail] = useState<SprintDetail | null>(null);
+	const [sprintsLoaded, setSprintsLoaded] = useState(() => hasRememberedState(sprintsKey));
+	// The school project's "current sprint" placeholder, resolved as soon as the sprints
+	// are known (IssueList writes the same id into the filter one effect later).
+	const sprintId =
+		filterSprintId === CURRENT_SPRINT && sprintsLoaded ? currentSprintId(sprints) : filterSprintId;
+	const [sprintDetail, setSprintDetail] = useRememberedState<SprintDetail | null>(
+		sprintId && sprintId !== CURRENT_SPRINT ? `issues:sprint:${sprintId}` : null,
+		null
+	);
 
 	// Fetch project's sprints when project filter is active, or when a sprintId is set
 	// (so the sprint selector appears even when navigating directly to a ?sprintId= URL).
@@ -59,13 +72,13 @@ function useSprintLookups(
 
 	// Fetch sprint details when a sprintId filter is active, for the sprint banner.
 	useEffect(() => {
-		if (!filterSprintId || filterSprintId === CURRENT_SPRINT) {
+		if (!sprintId || sprintId === CURRENT_SPRINT) {
 			setSprintDetail(null);
 			return;
 		}
 		(async () => {
 			try {
-				const data = await apiFetch<SprintDetail>(`/api/sprints/${filterSprintId}`, {
+				const data = await apiFetch<SprintDetail>(`/api/sprints/${sprintId}`, {
 					workspaceSlug,
 				});
 				setSprintDetail(data);
@@ -73,7 +86,7 @@ function useSprintLookups(
 				// non-fatal
 			}
 		})();
-	}, [filterSprintId, workspaceSlug]);
+	}, [sprintId, workspaceSlug]);
 
 	return { sprints, sprintsLoaded, setSprints, sprintDetail, setSprintDetail };
 }
@@ -87,17 +100,21 @@ export function useIssueLookups(
 	filterProject: string,
 	filterSprintId: string
 ) {
-	const [statuses, setStatuses] = useState<TaskStatus[]>([]);
-	const [projects, setProjects] = useState<ProjectMeta[]>([]);
-	const [taskTypes, setTaskTypes] = useState<Array<{ id: string; key: string; name: string }>>([]);
+	const [statuses, setStatuses] = useRememberedState<TaskStatus[]>("issues:statuses", []);
+	const [projects, setProjects] = useRememberedState<ProjectMeta[]>("issues:projects", []);
+	const [taskTypes, setTaskTypes] = useRememberedState<
+		Array<{ id: string; key: string; name: string }>
+	>("issues:task-types", []);
 	// PROJ-862: whether each lookup has settled (success or failure), so the issue fetch
 	// can wait for exactly the lookups its filters need instead of firing unfiltered.
-	const [projectsLoaded, setProjectsLoaded] = useState(false);
-	const [taskTypesLoaded, setTaskTypesLoaded] = useState(false);
+	const [projectsLoaded, setProjectsLoaded] = useState(() => hasRememberedState("issues:projects"));
+	const [taskTypesLoaded, setTaskTypesLoaded] = useState(() =>
+		hasRememberedState("issues:task-types")
+	);
 	// Epics for the epic filter dropdown — fetched independently of the paginated
 	// list (PROJ-211) so the dropdown is complete and survives "Hide epics", which
 	// now excludes epic-typed issues from the list server-side.
-	const [epics, setEpics] = useState<Issue[]>([]);
+	const [epics, setEpics] = useRememberedState<Issue[]>(`issues:epics:${filterProject || "*"}`, []);
 	const { sprints, sprintsLoaded, setSprints, sprintDetail, setSprintDetail } = useSprintLookups(
 		workspaceSlug,
 		filterProject,

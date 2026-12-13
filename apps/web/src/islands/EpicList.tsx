@@ -6,8 +6,10 @@ import {
 	ensureProjectResolved,
 	projectReady,
 	projectsList,
+	settledProjectId,
 	projectError as storeProjectError,
 } from "../lib/project-context";
+import { hasRememberedState, useRememberedState } from "../lib/remembered-state";
 import { statusDisplayName } from "../lib/status";
 import { apiFetch } from "../utils/api-client";
 import { issueUrl } from "../utils/issue-url";
@@ -243,9 +245,13 @@ function useEpicFilters() {
 }
 
 function useProjectSelection(workspaceSlug: string | undefined) {
-	const [epicTypeId, setEpicTypeId] = useState<string | null>(null);
-	const [globalProjects, setGlobalProjects] = useState<ProjectMeta[]>([]);
-	const [globalReady, setGlobalReady] = useState(false);
+	// Laminar: remembered across tabs (lib/remembered-state.ts); the fetches replace them.
+	const [epicTypeId, setEpicTypeId] = useRememberedState<string | null>("epics:type-id", null);
+	const [globalProjects, setGlobalProjects] = useRememberedState<ProjectMeta[]>(
+		"epics:global-projects",
+		[]
+	);
+	const [globalReady, setGlobalReady] = useState(() => hasRememberedState("epics:global-projects"));
 	const [globalError, setGlobalError] = useState<string | null>(null);
 
 	// Global mode: no project hint in the URL (the All Projects context). The
@@ -323,13 +329,21 @@ function useEpicsData({
 	filterDateFrom,
 	filterDateTo,
 }: UseEpicsDataOptions) {
-	const [epics, setEpics] = useState<EpicItem[]>([]);
-	const [loading, setLoading] = useState(true);
+	// Laminar: the last list for this project and date filter, drawn at once on a
+	// return visit; fetchEpics still runs and replaces it.
+	const scope = isGlobal ? "*" : settledProjectId(readUrlProjectId());
+	const memoKey = scope
+		? `epics:${scope}:${filterDateField}:${filterDateFrom}:${filterDateTo}`
+		: null;
+	const [epics, setEpics] = useRememberedState<EpicItem[]>(memoKey, []);
+	const [loading, setLoading] = useState(() => !hasRememberedState(memoKey));
+	const shownRef = useRef(false);
+	shownRef.current = !loading;
 	const [error, setError] = useState<string | null>(null);
 
 	const fetchEpics = useCallback(async () => {
 		if (!epicTypeId) return; // stay loading while task-types resolves
-		setLoading(true);
+		if (!shownRef.current) setLoading(true);
 		setError(null);
 		try {
 			const qs = new URLSearchParams({

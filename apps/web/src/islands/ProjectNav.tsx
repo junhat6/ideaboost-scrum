@@ -112,7 +112,13 @@ export default function ProjectNav({ workspaceSlug, pageLabel }: Props) {
 	const moreMenuId = useId();
 
 	useEffect(() => {
-		setActivePath(window.location.pathname);
+		// Laminar: every project page persists this island across ClientRouter
+		// navigations (transition:persist="project-nav"), so it is not remounted
+		// per tab — follow the address bar on each page load instead of once.
+		const sync = () => setActivePath(window.location.pathname);
+		sync();
+		document.addEventListener("astro:page-load", sync);
+		return () => document.removeEventListener("astro:page-load", sync);
 	}, []);
 
 	const pathname =

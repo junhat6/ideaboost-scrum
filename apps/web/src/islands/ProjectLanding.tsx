@@ -8,8 +8,10 @@ import {
 	type ProjectSummary,
 	projectReady,
 	projectsList,
+	settledProjectId,
 	projectError as storeProjectError,
 } from "../lib/project-context";
+import { hasRememberedState, useRememberedState } from "../lib/remembered-state";
 import { statusDisplayName } from "../lib/status";
 import { apiFetch } from "../utils/api-client";
 import { PROJECT_COLORS, projectBadgeStyle } from "../utils/project-color";
@@ -555,10 +557,15 @@ export default function ProjectLanding({ workspaceSlug }: Props) {
 	const resolveError = storeProjectError.value;
 	const isPublicViewer = usePublicViewer(workspaceSlug);
 
-	const [project, setProject] = useState<Project | null>(null);
-	const [recentIssues, setRecentIssues] = useState<RecentIssue[]>([]);
-	const [recentWiki, setRecentWiki] = useState<RecentWikiPage[]>([]);
-	const [loading, setLoading] = useState(true);
+	// Laminar: what this tab showed last time, drawn at once and replaced by the fetch.
+	const memo = settledProjectId(hint || null, matchesHint);
+	const memoKey = (part: string) => (memo ? `landing:${memo}:${part}` : null);
+	const [project, setProject] = useRememberedState<Project | null>(memoKey("project"), null);
+	const [recentIssues, setRecentIssues] = useRememberedState<RecentIssue[]>(memoKey("issues"), []);
+	const [recentWiki, setRecentWiki] = useRememberedState<RecentWikiPage[]>(memoKey("wiki"), []);
+	const [loading, setLoading] = useState(() => !hasRememberedState(memoKey("project")));
+	const shownRef = useRef<string | null>(null);
+	shownRef.current = project?.id ?? null;
 	const [fetchError, setFetchError] = useState<string | null>(null);
 	const error = resolveError ?? fetchError;
 
@@ -617,7 +624,7 @@ export default function ProjectLanding({ workspaceSlug }: Props) {
 
 	const fetchData = useCallback(
 		async (id: string) => {
-			setLoading(true);
+			if (shownRef.current !== id) setLoading(true);
 			setFetchError(null);
 			try {
 				await loadProjectData(id, workspaceSlug, { setProject, setRecentIssues, setRecentWiki });

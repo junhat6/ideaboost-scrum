@@ -471,3 +471,78 @@ describe("apiFetch — in-flight GET dedupe (PROJ-443)", () => {
 		});
 	});
 });
+
+// Laminar: tab moves remount islands; what they showed is remembered
+// (lib/remembered-state.ts) and identity GETs are kept briefly — a write drops both.
+describe("apiFetch — kept between tab moves (Laminar)", () => {
+	beforeEach(() => {
+		sessionStorage.clear();
+		__resetApiFetchStateForTests();
+	});
+
+	const ok = (body: unknown) => ({ ok: true, json: () => Promise.resolve(body) });
+
+	it("answers /auth/me from the last answer instead of asking again", async () => {
+		const fetchMock = vi.fn().mockResolvedValue(ok({ user: { email: "a@example.test" } }));
+		vi.stubGlobal("fetch", fetchMock);
+
+		await apiFetch("/auth/me");
+		await expect(apiFetch("/auth/me")).resolves.toEqual({ user: { email: "a@example.test" } });
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+	});
+
+	it("asks for the workspace again once its 30 seconds are up", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		try {
+			const fetchMock = vi.fn().mockResolvedValue(ok({ currentUserRole: "owner" }));
+			vi.stubGlobal("fetch", fetchMock);
+			await apiFetch("/api/workspaces/ws1", { workspaceSlug: "ws1" });
+			await apiFetch("/api/workspaces/ws1", { workspaceSlug: "ws1" });
+			expect(fetchMock).toHaveBeenCalledTimes(1);
+			vi.setSystemTime(Date.now() + 31_000);
+			await apiFetch("/api/workspaces/ws1", { workspaceSlug: "ws1" });
+			expect(fetchMock).toHaveBeenCalledTimes(2);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("always goes to the network for other GETs", async () => {
+		const fetchMock = vi.fn().mockResolvedValue(ok({ items: [] }));
+		vi.stubGlobal("fetch", fetchMock);
+		await apiFetch("/api/issues?project=p1");
+		await apiFetch("/api/issues?project=p1");
+		expect(fetchMock).toHaveBeenCalledTimes(2);
+	});
+
+	it("drops kept answers and remembered state after a successful write", async () => {
+		const fetchMock = vi.fn().mockResolvedValue(ok({ user: { email: "a@example.test" } }));
+		vi.stubGlobal("fetch", fetchMock);
+		await apiFetch("/auth/me");
+
+		const { readRememberedState, useRememberedState } = await import("../lib/remembered-state");
+		const { renderHook, act } = await import("@testing-library/preact");
+		const { result } = renderHook(() => useRememberedState<string>("k", "initial"));
+		act(() => result.current[1]("shown"));
+		expect(readRememberedState("k")).toBe("shown");
+
+		await apiFetch("/api/issues", { method: "POST", body: { title: "x" } });
+		expect(readRememberedState("k")).toBeUndefined();
+		await apiFetch("/auth/me");
+		expect(fetchMock).toHaveBeenCalledTimes(3);
+	});
+
+	it("keeps them when the write fails", async () => {
+		vi.stubGlobal(
+			"fetch",
+			vi
+				.fn()
+				.mockResolvedValueOnce(ok({ user: { email: "a@example.test" } }))
+				.mockResolvedValueOnce({ ok: false, status: 500, json: () => Promise.resolve({}) })
+		);
+		await apiFetch("/auth/me");
+		await expect(apiFetch("/api/issues", { method: "POST", body: {} })).rejects.toThrow();
+		await apiFetch("/auth/me");
+		expect(fetch).toHaveBeenCalledTimes(2);
+	});
+});

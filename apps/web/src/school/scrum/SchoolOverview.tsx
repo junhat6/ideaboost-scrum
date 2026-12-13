@@ -2,8 +2,10 @@
 // 今 (the sprint's state in a colour and one sentence), 予定 (the master schedule) and ひと
 // (each person's work and PRs). View-only. The tab is kept in the URL as ?school=.
 import { useEffect, useState } from "preact/hooks";
-import { currentProject } from "../../lib/project-context";
+import { currentProject, settledProjectId } from "../../lib/project-context";
+import { useRememberedState } from "../../lib/remembered-state";
 import { apiFetch } from "../../utils/api-client";
+import { readUrlProjectId } from "../../utils/resolve-project-id";
 import { SchoolFilterBar, useSchoolFilter } from "./filters";
 import type { SchoolData, Snapshot } from "./model";
 import { NowView } from "./NowView";
@@ -82,10 +84,15 @@ export function SchoolOverviewView({ data, today }: { data: SchoolData; today: s
 /** Loads the school record for project SCRUM; renders nothing for other projects. */
 export default function SchoolOverview({ workspaceSlug }: { workspaceSlug?: string }) {
 	const key = currentProject.value?.key;
-	const [data, setData] = useState<SchoolData | null>(null);
+	// Shown at once when coming back to the tab; the fetch below replaces it.
+	const memo =
+		key === SCHOOL_PROJECT_KEY && settledProjectId(readUrlProjectId()) ? "school-overview" : null;
+	const [data, setData] = useRememberedState<SchoolData | null>(memo, null);
 	useEffect(() => {
-		setData(null);
-		if (key !== SCHOOL_PROJECT_KEY) return;
+		if (key !== SCHOOL_PROJECT_KEY) {
+			setData(null);
+			return;
+		}
 		let live = true;
 		Promise.all([
 			apiFetch<Snapshot>("/api/school/scrum", { workspaceSlug }),

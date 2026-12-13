@@ -3,12 +3,14 @@ import { Fragment, type RefObject } from "preact";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
 import { ja, jaf } from "../laminar/ja";
 import { currentProject, ensureProjectResolved, projectReady } from "../lib/project-context";
+import { hasRememberedState, useRememberedState } from "../lib/remembered-state";
 import { slugify } from "../lib/slugify";
 import { safeDecodeURIComponent } from "../lib/urls";
 import { useAccessGate } from "../utils/access-gate";
 import { apiFetch, undeleteWikiPage } from "../utils/api-client";
 import { getBrandName } from "../utils/brand";
 import { formatUnixDate } from "../utils/date-input";
+import { islandsRenderFresh } from "../utils/fresh-islands";
 import { hydrateLinkCards } from "../utils/link-cards";
 import {
 	renderMdWithWikilinks,
@@ -2188,7 +2190,13 @@ function useWikiScope(
 	workspaceSlug: string | undefined,
 	projectIdProp: string | undefined
 ): string | undefined {
-	const [workspaceScope, setWorkspaceScope] = useState<boolean | undefined>(undefined);
+	// Read at once on an in-app navigation (no build-time markup to match), so a return
+	// visit knows its scope — and its remembered tree — on the first render.
+	const [workspaceScope, setWorkspaceScope] = useState<boolean | undefined>(() =>
+		islandsRenderFresh()
+			? new URLSearchParams(window.location.search).get("scope") === WORKSPACE_SCOPE
+			: undefined
+	);
 
 	useEffect(() => {
 		setWorkspaceScope(new URLSearchParams(window.location.search).get("scope") === WORKSPACE_SCOPE);
@@ -2223,13 +2231,18 @@ function useLegacyQuerySlugRedirect(fetchedSlug: string | undefined, requestedSl
 }
 
 function useWikiTree(workspaceSlug: string | undefined, projectId: string | undefined) {
-	const [pageTree, setPageTree] = useState<TreeNode[]>([]);
-	const [pageMap, setPageMap] = useState<Record<string, FlatEntry>>({});
+	// Laminar: remembered across tabs (lib/remembered-state.ts) — the tree is drawn at
+	// once on a return visit and fetchTree replaces it.
+	const memo = projectId === undefined ? null : `wiki:tree:${projectId}`;
+	const [pageTree, setPageTree] = useRememberedState<TreeNode[]>(memo, []);
+	const [pageMap, setPageMap] = useState<Record<string, FlatEntry>>(() => flattenTree(pageTree));
 	const [treeLoading, setTreeLoading] = useState(false);
+	const shownRef = useRef(false);
+	shownRef.current = hasRememberedState(memo);
 
 	const fetchTree = useCallback(async () => {
 		if (projectId === undefined) return;
-		setTreeLoading(true);
+		if (!shownRef.current) setTreeLoading(true);
 		try {
 			const qs = projectId ? `?${wikiScopeParams(projectId)}` : "";
 			const data = await apiFetch<TreeNode[]>(`/api/wiki/tree${qs}`, { workspaceSlug });
@@ -2437,7 +2450,12 @@ function takeSsrHandoff(requested: string, workspaceSlug: string | undefined): W
 }
 
 function useWikiPageData(workspaceSlug: string | undefined, slug: string) {
-	const [page, setPage] = useState<WikiPageData | null>(null);
+	// Laminar: the page as last fetched, drawn at once on a return visit; fetchPage
+	// still runs and replaces it (lib/remembered-state.ts).
+	const [page, setPage] = useRememberedState<WikiPageData | null>(
+		slug ? `wiki:page:${workspaceSlug ?? ""}:${slug}` : null,
+		null
+	);
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [revisions, setRevisions] = useState<WikiRevision[]>([]);
@@ -2489,7 +2507,7 @@ function useWikiPageData(workspaceSlug: string | undefined, slug: string) {
 				setLoading(false);
 				return;
 			}
-			setLoading(true);
+			if (!hasRememberedState(`wiki:page:${workspaceSlug ?? ""}:${s}`)) setLoading(true);
 			setError(null);
 			try {
 				const data = await apiFetch<WikiPageData>(`/api/wiki/${encodeURIComponent(s)}`, {

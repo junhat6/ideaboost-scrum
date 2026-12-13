@@ -79,3 +79,19 @@ export function useCurrentProject(
 		ready: projectReady.value,
 	};
 }
+
+/**
+ * Laminar: the project id an island may key remembered state on at its first render
+ * (lib/remembered-state.ts), or null. Only the project the store has already settled
+ * on, and only when it is the one the address bar names — never another project's.
+ */
+export function settledProjectId(
+	hint: string | null,
+	matches: (project: ProjectSummary, hint: string) => boolean = (p, h) =>
+		p.id === h || p.key === h || p.slug === h
+): string | null {
+	const project = currentProject.value;
+	if (!projectReady.value || !project) return null;
+	if (hint && !matches(project, hint)) return null;
+	return project.id;
+}
