@@ -1,6 +1,7 @@
 import { CheckIcon } from "@heroicons/react/24/outline";
 import type { RefObject } from "preact";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { ja } from "../laminar/ja";
 import {
 	currentProject,
 	ensureProjectResolved,
@@ -475,7 +476,7 @@ function RecentIssuesSection({ issues }: { issues: RecentIssue[] }) {
 				Recent Issues
 			</h2>
 			{issues.length === 0 ? (
-				<p class="text-text-muted text-sm py-2">No issues yet.</p>
+				<p class="text-text-muted text-sm py-2">{ja("No issues yet.")}</p>
 			) : (
 				<div>
 					{issues.map((issue) => {
@@ -510,7 +511,7 @@ function RecentWikiSection({ pages }: { pages: RecentWikiPage[] }) {
 				Recent Wiki Pages
 			</h2>
 			{pages.length === 0 ? (
-				<p class="text-text-muted text-sm py-2">No wiki pages yet.</p>
+				<p class="text-text-muted text-sm py-2">{ja("No wiki pages yet.")}</p>
 			) : (
 				<div>
 					{pages.map((page) => (
@@ -639,7 +640,7 @@ export default function ProjectLanding({ workspaceSlug }: Props) {
 	}, [projectId, fetchData]);
 
 	if (!projectId && !loading && !error) {
-		return <p class="text-text-muted">No project specified.</p>;
+		return <p class="text-text-muted">{ja("No project specified.")}</p>;
 	}
 
 	if (loading) return <p aria-live="polite">Loading…</p>;

@@ -1,6 +1,7 @@
 import { ExclamationTriangleIcon, PlusIcon } from "@heroicons/react/24/outline";
 import { buildMcpAddCommandMultiline } from "@projektor/types";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { ja } from "../laminar/ja";
 import { apiFetch } from "../utils/api-client";
 import { formatUnixDate } from "../utils/date-input";
 import { resolveWorkspaceSlug } from "../utils/workspace";
@@ -820,7 +821,7 @@ export default function TokenManager({ workspaceSlug: propWorkspaceSlug }: Props
 	}
 
 	if (!workspaceSlug) {
-		return <p class="text-text-muted">No workspace configured.</p>;
+		return <p class="text-text-muted">{ja("No workspace configured.")}</p>;
 	}
 
 	if (loading) return <p aria-live="polite">Loading tokens…</p>;

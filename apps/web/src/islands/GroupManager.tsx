@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { ja } from "../laminar/ja";
 import { apiFetch } from "../utils/api-client";
 import { resolveWorkspaceSlug } from "../utils/workspace";
 import type { ProjectLookup as ProjectLite } from "./board-utils";
@@ -354,7 +355,7 @@ function GroupMembersSection({
 			<h3 class="text-[0.85rem] font-semibold text-text-base mb-2">Members</h3>
 			<div class="mb-2">
 				{detail.members.length === 0 && (
-					<div class="text-[0.8rem] text-text-muted mb-2">No members yet.</div>
+					<div class="text-[0.8rem] text-text-muted mb-2">{ja("No members yet.")}</div>
 				)}
 				{detail.members.map((m) => (
 					<div key={m.userId} class="flex items-center gap-2 mb-1">
@@ -967,7 +968,7 @@ interface GuardProps {
 }
 
 function GroupManagerGuard({ slug, loading, forbidden, error, data, children }: GuardProps) {
-	if (!slug) return <div class={CARD}>No workspace configured.</div>;
+	if (!slug) return <div class={CARD}>{ja("No workspace configured.")}</div>;
 	if (loading) return <div class={CARD}>Loading…</div>;
 	if (forbidden) return <div class={CARD}>Only workspace owners and admins can manage groups.</div>;
 	if (error) return <div class={CARD}>Error: {error}</div>;

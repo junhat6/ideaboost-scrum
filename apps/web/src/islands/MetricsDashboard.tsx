@@ -910,7 +910,7 @@ export default function MetricsDashboard({ workspaceSlug }: Props) {
 	// "No project specified" is the scoped-mode gate only: in global mode a
 	// null projectId is expected (the page aggregates the whole workspace).
 	if (!isGlobal && !projectId && !loading) {
-		return <p class="text-text-muted">No project specified. Add ?projectId= to the URL.</p>;
+		return <p class="text-text-muted">{ja("No project specified. Add ?projectId= to the URL.")}</p>;
 	}
 
 	return (

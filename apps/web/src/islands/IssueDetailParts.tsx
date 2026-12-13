@@ -11,6 +11,7 @@ import {
 	XMarkIcon,
 } from "@heroicons/react/24/outline";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { ja } from "../laminar/ja";
 import { formatIssueRef, isValidIssueRef, normalizeIssueRef } from "../lib/issue-ref";
 import { parseStoryPoints } from "../lib/story-points";
 import { ApiError, apiFetch } from "../utils/api-client";
@@ -646,7 +647,7 @@ export function ChildIssuesSection({
 				<div class="flex-1 h-px bg-border" />
 			</div>
 			{childIssues.length === 0 ? (
-				<p class="text-text-muted italic">No child issues yet.</p>
+				<p class="text-text-muted italic">{ja("No child issues yet.")}</p>
 			) : (
 				<div class="flex flex-col gap-2">
 					{childIssues.map((child) => {
@@ -1770,7 +1771,7 @@ export function CommentsSection({
 			<SectionDivider title={`Comments${comments.length > 0 ? ` (${comments.length})` : ""}`} />
 
 			{comments.length === 0 ? (
-				<p class="text-text-muted mb-4">No comments yet.</p>
+				<p class="text-text-muted mb-4">{ja("No comments yet.")}</p>
 			) : (
 				<div class="mb-6">
 					{comments.map((c) => (

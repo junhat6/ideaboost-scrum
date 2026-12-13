@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "preact/hooks";
+import { ja } from "../../laminar/ja";
 import { formatIssueRef } from "../../lib/issue-ref";
 import { issueUrl } from "../../utils/issue-url";
 import { projectColorForIssue, projectRefStyle } from "../../utils/project-color";
@@ -228,7 +229,7 @@ export default function ListSection({
 	const isMobile = useMediaQuery("(max-width: 639.98px)");
 
 	if (issues.length === 0) {
-		return <p class="text-text-base">No issues match the current filters.</p>;
+		return <p class="text-text-base">{ja("No issues match the current filters.")}</p>;
 	}
 
 	return (

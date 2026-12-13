@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
+import { ja } from "../laminar/ja";
 import { formatIssueRef } from "../lib/issue-ref";
 import { statusDisplayName } from "../lib/status";
 import { issueUrl } from "../utils/issue-url";
@@ -226,11 +227,13 @@ export default function MyIssues({ workspaceSlug }: Props) {
 
 			{!hasAny ? (
 				<div class="text-center py-16 text-text-muted">
-					<p class="text-lg font-medium mb-1">No issues assigned to you</p>
+					<p class="text-lg font-medium mb-1">{ja("No issues assigned to you")}</p>
 					<p class="text-sm">
-						{includeDone
-							? "You have no issues across any project."
-							: 'You have no open issues. Toggle "Include done" to see completed ones.'}
+						{ja(
+							includeDone
+								? "You have no issues across any project."
+								: 'You have no open issues. Toggle "Include done" to see completed ones.'
+						)}
 					</p>
 				</div>
 			) : (

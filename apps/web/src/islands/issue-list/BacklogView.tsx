@@ -1,4 +1,5 @@
 import { useState } from "preact/hooks";
+import { ja } from "../../laminar/ja";
 import { formatIssueRef } from "../../lib/issue-ref";
 import { issueUrl } from "../../utils/issue-url";
 import { projectColorForIssue, projectRefStyle } from "../../utils/project-color";
@@ -266,7 +267,7 @@ export default function BacklogView({
 
 	const backlogIssues = getBacklogIssues(issues);
 	if (backlogIssues.length === 0) {
-		return <p class="text-text-base">No backlog issues match the current filters.</p>;
+		return <p class="text-text-base">{ja("No backlog issues match the current filters.")}</p>;
 	}
 	const orderedIssues = applyBacklogOrder(backlogIssues, backlogOrder);
 
