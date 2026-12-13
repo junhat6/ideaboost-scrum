@@ -1,3 +1,4 @@
+import { CURRENT_SPRINT } from "../../school/scrum/current-sprint";
 import type { FilterQueryFilters } from "../IssueList-helpers";
 import type { ViewMode } from "./types-view";
 import { useIssueFetching } from "./useIssueFetching";
@@ -21,7 +22,9 @@ export function useIssueListData(
 	// `?project=KEY` load sends one filtered request instead of an unfiltered one first.
 	const needsTaskTypes =
 		filters.hideEpics || filters.filterEpicId === "none" || !!filters.filterType;
+	// The school project's "current sprint" filter waits for the sprints to resolve it.
 	const lookupsReady =
+		filters.filterSprintId !== CURRENT_SPRINT &&
 		(!filters.filterProject || lookups.projectsLoaded) &&
 		(!needsTaskTypes || lookups.taskTypesLoaded);
 	const fetching = useIssueFetching(

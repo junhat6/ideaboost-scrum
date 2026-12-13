@@ -1057,3 +1057,72 @@ describe("issues page loading (PROJ-862)", () => {
 		expect(container.querySelector(".max-sm\\:flex")).toBeNull();
 	});
 });
+
+// ─── The school project opens on the current sprint (school/scrum/current-sprint.ts) ───
+describe("school project: Issues open on the current sprint", () => {
+	const SCHOOL = [{ id: "proj-s", key: "SCRUM", name: "学校", description: null }];
+	const SPRINTS = [
+		{ id: "spr-13", name: "Sprint 13", status: "completed" },
+		{ id: "spr-14", name: "Sprint 14", status: "active" },
+	];
+	function setupSchool(sprints = SPRINTS) {
+		const mock = vi.fn().mockImplementation((url: string) => {
+			const s = String(url);
+			if (s.includes("task-statuses"))
+				return Promise.resolve({ ok: true, json: () => Promise.resolve(STATUSES) });
+			if (s.includes("/api/projects"))
+				return Promise.resolve({ ok: true, json: () => Promise.resolve(SCHOOL) });
+			if (s.includes("/api/sprints?"))
+				return Promise.resolve({ ok: true, json: () => Promise.resolve({ items: sprints }) });
+			if (s.includes("/api/sprints/"))
+				return Promise.resolve({
+					ok: true,
+					json: () => Promise.resolve({ ...sprints[sprints.length - 1], projectId: "proj-s" }),
+				});
+			return Promise.resolve({ ok: true, json: () => Promise.resolve({ items: ISSUES }) });
+		});
+		vi.stubGlobal("fetch", mock);
+		return mock;
+	}
+	const issueRequests = (mock: ReturnType<typeof vi.fn>) =>
+		(mock.mock.calls as [string][])
+			.map(([u]) => String(u))
+			.filter((u) => u.includes("/api/issues?") && !u.includes("typeId="));
+
+	it("sends only requests filtered to the active sprint, and keeps it in the URL", async () => {
+		history.replaceState(null, "", "/issues/?project=SCRUM");
+		const mock = setupSchool();
+		render(<IssueList />);
+		await waitForLoaded();
+		await waitFor(() => expect(issueRequests(mock).length).toBeGreaterThan(0));
+		for (const req of issueRequests(mock)) expect(req).toContain("sprintId=spr-14");
+		await waitFor(() =>
+			expect(new URLSearchParams(location.search).get("sprintId")).toBe("spr-14")
+		);
+	});
+
+	it("keeps a sprint the URL names, and leaves other projects unfiltered", async () => {
+		history.replaceState(null, "", "/issues/?project=SCRUM&sprintId=spr-13");
+		const mock = setupSchool();
+		render(<IssueList />);
+		await waitForLoaded();
+		await waitFor(() => expect(issueRequests(mock).length).toBeGreaterThan(0));
+		for (const req of issueRequests(mock)) expect(req).toContain("sprintId=spr-13");
+		cleanup();
+		history.replaceState(null, "", "/issues/?project=PROJ");
+		const other = setupProjectFetch();
+		render(<IssueList />);
+		await waitForLoaded();
+		await waitFor(() => expect(issueRequests(other).length).toBeGreaterThan(0));
+		for (const req of issueRequests(other)) expect(req).not.toContain("sprintId=");
+	});
+
+	it("shows everything when no sprint is active", async () => {
+		history.replaceState(null, "", "/issues/?project=SCRUM");
+		const mock = setupSchool([{ id: "spr-13", name: "Sprint 13", status: "completed" }]);
+		render(<IssueList />);
+		await waitForLoaded();
+		await waitFor(() => expect(issueRequests(mock).length).toBeGreaterThan(0));
+		for (const req of issueRequests(mock)) expect(req).not.toContain("sprintId=");
+	});
+});

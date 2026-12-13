@@ -1,3 +1,4 @@
+import { CURRENT_SPRINT } from "../school/scrum/current-sprint";
 import type { Issue, ProjectLookup, TaskStatus } from "./board-utils";
 
 export interface FilterQueryFilters {
@@ -82,7 +83,7 @@ export function buildFilterQueryParams(
 	if (projectId) qs.set("project", projectId);
 	const typeId = filterType ? taskTypes.find((t) => t.key === filterType)?.id : undefined;
 	if (typeId) qs.set("typeId", typeId);
-	if (filterSprintId) qs.set("sprintId", filterSprintId);
+	if (filterSprintId && filterSprintId !== CURRENT_SPRINT) qs.set("sprintId", filterSprintId);
 	applyEpicParams(qs, filterEpicId, hideEpics, taskTypes);
 	applyDateRangeParams(qs, filterDateField, filterDateFrom, filterDateTo);
 	return qs;
@@ -110,7 +111,11 @@ const URL_SYNC_KEYS = [
 		(f: UrlSyncFilters) => (f.filterPriorities.length > 0 ? f.filterPriorities.join(",") : null),
 	],
 	["epic", (f: UrlSyncFilters) => f.filterEpicId || null],
-	["sprintId", (f: UrlSyncFilters) => f.filterSprintId || null],
+	[
+		"sprintId",
+		(f: UrlSyncFilters) =>
+			f.filterSprintId && f.filterSprintId !== CURRENT_SPRINT ? f.filterSprintId : null,
+	],
 	["hideEpics", (f: UrlSyncFilters) => (f.hideEpics ? "1" : null)],
 	["dateField", (f: UrlSyncFilters) => f.filterDateField || null],
 	["dateFrom", (f: UrlSyncFilters) => f.filterDateFrom || null],
