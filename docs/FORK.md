@@ -88,6 +88,7 @@
 | `apps/web/src/islands/MetricHelp.tsx` | `ja` の import、i の説明（定義と式）と見出しの下の文を `ja()` に通す |
 | `apps/web/src/islands/GlossaryHelp.tsx` | `ja` の import、ナビとタブの i の説明を `ja()` に通す |
 | `apps/web/src/islands/MetricsDashboard.tsx` | `ja` の import、4 枚の数の上の文と、畳んだ欄の説明を `ja()` に通す |
+| `bundle-budget.json` | 最初に読む JS の基準に `ja.js` を足す |
 
 足しただけ: `apps/web/src/laminar/ja.ts`・`apps/web/src/laminar/ja.test.ts`。
 
