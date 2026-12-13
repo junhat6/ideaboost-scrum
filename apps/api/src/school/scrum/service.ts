@@ -6,7 +6,9 @@
 // field, the same keys scripts/scrum-import-laminar.mjs (ideaboost-whiteboard) used to bring the
 // board's record in, so writing an imported ref updates that issue instead of adding a second
 // one. A sprint is its school_sprints row, or else the project's sprint named "Sprint <n>".
-// What Projektor has no place for (genre, order, the status before closing, a task's own
+// A genre is an Epic of the project (title = the genre) with the genre's PBIs as its children;
+// a PBI's genre is read from its parent Epic, else from school_items (see genreEpics).
+// What Projektor has no place for (order, the status before closing, a task's own
 // sprint, the first weights of a sprint, request replay, login → user) lives in school_* tables.
 //
 // All-or-nothing: every op is checked against a simulated copy of the record before anything is
@@ -23,6 +25,7 @@ import type { ServiceCtx } from "../../services/types";
 import { seedSchoolDefaults } from "../seed";
 import { ensureEventLog } from "./events";
 import {
+	GENRES,
 	type ScrumOp,
 	ScrumOpSchema,
 	ScrumReadSchema,
@@ -258,6 +261,67 @@ export async function fieldIds(
 }
 
 const SPRINT_NAME = /^Sprint\s*(\d{1,3})$/i;
+/** The genre names as an SQL list (fixed strings, not user input). */
+const GENRE_SQL = GENRES.map((g) => `'${g}'`).join(", ");
+
+/**
+ * The genre Epics of the project: genre → issue id (the oldest one if there are two). With
+ * `create`, the missing ones are made (type epic, title = the genre).
+ */
+export async function genreEpics(
+	ctx: ServiceCtx,
+	projectId: string,
+	create: readonly string[] = []
+): Promise<Map<string, string>> {
+	const rows = await ctx.db
+		.prepare(
+			`SELECT i.id, i.title FROM issues i JOIN task_types tt ON tt.id = i.type_id
+			 WHERE i.workspace_id = ? AND i.project_id = ? AND tt.key = 'epic' AND i.title IN (${GENRE_SQL})
+			 ORDER BY i.created_at, i.number`
+		)
+		.bind(ctx.workspaceId, projectId)
+		.all<{ id: string; title: string }>();
+	const out = new Map<string, string>();
+	for (const r of rows.results) if (!out.has(r.title)) out.set(r.title, r.id);
+	for (const g of GENRES)
+		if (create.includes(g) && !out.has(g)) {
+			const made = (await createIssue(ctx, { projectId, title: g, type: "epic" })) as {
+				id: string;
+			};
+			out.set(g, made.id);
+		}
+	return out;
+}
+
+/**
+ * Puts a PBI under its genre's Epic (or takes it out when the genre is cleared). A parent that
+ * is not a genre Epic is left alone: someone put it there on purpose.
+ */
+async function linkGenre(
+	ctx: ServiceCtx,
+	projectId: string,
+	issueId: string,
+	genre: string | null
+) {
+	const cur = await ctx.db
+		.prepare(
+			`SELECT i.parent_id, pt.key AS type_key, pe.title FROM issues i
+			 LEFT JOIN issues pe ON pe.id = i.parent_id AND pe.workspace_id = i.workspace_id
+			 LEFT JOIN task_types pt ON pt.id = pe.type_id WHERE i.id = ? AND i.workspace_id = ?`
+		)
+		.bind(issueId, ctx.workspaceId)
+		.first<{ parent_id: string | null; type_key: string | null; title: string | null }>();
+	if (!cur) return;
+	const underGenre =
+		cur.type_key === "epic" && (GENRES as readonly string[]).includes(cur.title ?? "");
+	if (cur.parent_id && !underGenre) return;
+	if (!genre) {
+		if (underGenre) await updateIssue(ctx, issueId, { parentId: null });
+		return;
+	}
+	const epic = (await genreEpics(ctx, projectId, [genre])).get(genre) as string;
+	if (cur.parent_id !== epic) await updateIssue(ctx, issueId, { parentId: epic });
+}
 const jstDay = (unix: number | null) =>
 	unix == null ? null : new Date(unix * 1000 + 9 * 3600_000).toISOString().slice(0, 10);
 
@@ -321,10 +385,12 @@ export async function load(
 		? await ctx.db
 				.prepare(
 					`SELECT i.id, i.number, i.title, i.body, COALESCE(ts.key, i.status) AS status, COALESCE(ts.category, i.status_category) AS status_category, i.sprint_id, i.parent_id, i.updated_at,
-					        tt.key AS type_key, COALESCE(${field("ideaboost_ref")}, si.ref) AS ref, si.prev_label, ${field("github_assignees")} AS assignees, si.genre, si.rank, si.own_sprint, sw.weights,
+					        tt.key AS type_key, COALESCE(${field("ideaboost_ref")}, si.ref) AS ref, si.prev_label, ${field("github_assignees")} AS assignees,
+					        COALESCE(CASE WHEN pt.key = 'epic' AND pe.title IN (${GENRE_SQL}) THEN pe.title END, si.genre) AS genre, si.rank, si.own_sprint, sw.weights,
 					        ${field("story_points")} AS points, ${field("estimate_hours")} AS estimate, ${field("size")} AS size
 					 FROM issues i LEFT JOIN task_types tt ON tt.id = i.type_id LEFT JOIN task_statuses ts ON ts.id = i.status_id LEFT JOIN school_items si ON si.issue_id = i.id LEFT JOIN school_weights sw ON sw.issue_id = i.id
-					 WHERE i.project_id = ? AND i.workspace_id = ? ORDER BY i.number`
+					   LEFT JOIN issues pe ON pe.id = i.parent_id AND pe.workspace_id = i.workspace_id LEFT JOIN task_types pt ON pt.id = pe.type_id
+					 WHERE i.project_id = ? AND i.workspace_id = ? AND COALESCE(tt.key, '') <> 'epic' ORDER BY i.number`
 				)
 				.bind(projectId, ctx.workspaceId)
 				.all<Row>()
@@ -554,6 +620,7 @@ type Action =
 	  }
 	| { kind: "person"; index: number; login: string; email?: string; userId?: string }
 	| { kind: "unperson"; index: number; login: string }
+	| { kind: "epics"; index: number }
 	| { kind: "pr"; index: number; pr: PrRef & { title: string | null }; keys: string[] };
 
 interface HistoryRow {
@@ -1099,6 +1166,11 @@ function simulate(ops: ScrumOp[], data: Awaited<ReturnType<typeof load>>, now: (
 				results.push({ op: "pr", created: false, changed: ["pr"] });
 				break;
 			}
+			case "epics": {
+				actions.push({ kind: "epics", index });
+				results.push({ op: "epics", created: false, changed: ["parent"] });
+				break;
+			}
 			case "unplan": {
 				if (!data.plan.some((p) => p.ref === op.ref))
 					throw ScrumError("plan_not_found", 404, index, op.ref);
@@ -1281,6 +1353,8 @@ async function execute(
 				}
 			}
 			await saveItem(it);
+			if (it.kind === "pbi" && (a.create ? it.genre !== null : a.fields.has("genre")))
+				await linkGenre(ctx, projectId, it.issueId as string, it.genre);
 			if (a.fields.has("weights") || (a.create && it.weights.length)) {
 				const w = JSON.stringify(it.weights);
 				await ctx.db
@@ -1305,6 +1379,22 @@ async function execute(
 					.bind(ctx.workspaceId, r.issueId, r.at, r.field, r.value, r.key)
 			);
 			for (let i = 0; i < stmts.length; i += 50) await ctx.db.batch(stmts.slice(i, i + 50));
+		} else if (a.kind === "epics") {
+			// PBIs with a genre and no parent yet (the record written before genres were Epics).
+			const loose = (
+				await ctx.db
+					.prepare(
+						`SELECT i.id, si.genre FROM issues i JOIN school_items si ON si.issue_id = i.id
+						 LEFT JOIN task_types tt ON tt.id = i.type_id
+						 WHERE i.workspace_id = ? AND i.project_id = ? AND i.parent_id IS NULL AND tt.key = 'story'
+						   AND si.genre IN (${GENRE_SQL}) ORDER BY i.number`
+					)
+					.bind(ctx.workspaceId, projectId)
+					.all<{ id: string; genre: string }>()
+			).results;
+			const epics = await genreEpics(ctx, projectId, [...new Set(loose.map((r) => r.genre))]);
+			for (const r of loose)
+				await updateIssue(ctx, r.id, { parentId: epics.get(r.genre) as string });
 		} else if (a.kind === "person" || a.kind === "unperson") {
 			const ws = ctx.workspaceId;
 			const stmts = [

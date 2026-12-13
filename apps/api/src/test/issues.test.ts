@@ -1121,6 +1121,27 @@ describe("Issues API", () => {
 		expect((page.items[0] as { title: string }).title).toBe("Parent issue");
 	});
 
+	it("ancestorId returns every issue under it (children and grandchildren), not itself", async () => {
+		const make = async (title: string, parentId?: string) => {
+			const r = await SELF.fetch("http://localhost/api/issues", {
+				method: "POST",
+				headers: authHeaders(token, slug),
+				body: JSON.stringify({ projectId, title, ...(parentId ? { parentId } : {}) }),
+			});
+			return ((await r.json()) as { id: string }).id;
+		};
+		const epic = await make("Epic");
+		const story = await make("Story", epic);
+		await make("Task", story);
+
+		const { res, page } = await listIssues(`http://localhost/api/issues?ancestorId=${epic}`);
+		expect(res.status, JSON.stringify(page)).toBe(200);
+		expect((page.items as { title: string }[]).map((i) => i.title).sort()).toEqual([
+			"Story",
+			"Task",
+		]);
+	});
+
 	it("excludeTypeIds drops issues of those types but keeps untyped ones (PROJ-202)", async () => {
 		const epic = await seedTaskType(workspaceId, { key: "epic", name: "Epic" });
 		await seedIssue(workspaceId, projectId, userId, { title: "An epic", typeId: epic.id });

@@ -303,7 +303,8 @@ function addAssociationFilters(
 	ctx: ServiceCtx,
 	filters: ListIssuesFilters
 ): void {
-	const { projectId, assignee, parentId, noParent, typeId, excludeTypeIds, sprintId } = filters;
+	const { projectId, assignee, parentId, ancestorId, noParent, typeId, excludeTypeIds, sprintId } =
+		filters;
 
 	if (projectId) conditions.push(eq(schema.issues.projectId, projectId));
 	// PROJ-444: "me" resolves to the calling user, so a caller never needs its own id.
@@ -316,6 +317,15 @@ function addAssociationFilters(
 				AND user_id = ${assignee === "me" ? ctx.userId : assignee})`
 		);
 	if (parentId) conditions.push(eq(schema.issues.parentId, parentId));
+	// Every issue under ancestorId, down to the depth cap of 5 (validateParent).
+	if (ancestorId)
+		conditions.push(
+			sql`${schema.issues.id} IN (WITH RECURSIVE under(id, depth) AS (
+				SELECT id, 1 FROM issues WHERE parent_id = ${ancestorId} AND workspace_id = ${ctx.workspaceId}
+				UNION ALL SELECT c.id, under.depth + 1 FROM issues c JOIN under ON c.parent_id = under.id
+				WHERE c.workspace_id = ${ctx.workspaceId} AND under.depth < 5
+			) SELECT id FROM under)`
+		);
 	if (noParent) conditions.push(isNull(schema.issues.parentId));
 	if (typeId) conditions.push(eq(schema.issues.typeId, typeId));
 	if (excludeTypeIds) {
@@ -420,6 +430,9 @@ export async function listIssues(
 		parentId: result.data.parentId
 			? await resolveVisibleIssueIdParam(ctx, result.data.parentId)
 			: result.data.parentId,
+		ancestorId: result.data.ancestorId
+			? await resolveVisibleIssueIdParam(ctx, result.data.ancestorId)
+			: result.data.ancestorId,
 	};
 	const { limit } = filters;
 

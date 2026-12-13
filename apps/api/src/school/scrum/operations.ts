@@ -85,7 +85,9 @@ export const schoolScrumOperations = [
 			"event {seq, at(ms), actor?, ref, sprint?, field, old?, new?} (one event of the board's history; same seq stored once), " +
 			"plan {ref, lane, title, date | start+end}, unplan {ref}, " +
 			"pr {repo, number, state: open|merged|closed, title?, refs:[ref]} (a GitHub PR and the PBIs/Tasks it is for; same repo+number replaces its links). " +
-			"person {login, email | userId} (GitHub login → Laminar user; an email waits until that person signs in; reads show only login and linked), unperson {login}. " +
+			"person {login, email | userId} (GitHub login → Laminar user; an email waits until that person signs in; reads show only login and linked), unperson {login}, " +
+			"epics {} (puts each PBI that has a genre and no parent under its genre's Epic, making the missing Epics). " +
+			"A genre is an Epic of the project (title = the genre); pbi.genre moves the PBI under it. " +
 			"pbi.weights: up to 6 {login, share} adding up to 100 (null clears); the values at sprint start are kept " +
 			"by baseline (taken automatically after the first day if not sent) and never replaced. " +
 			"An item with an unknown ref is created; a known ref is updated and `changed` lists what moved. " +

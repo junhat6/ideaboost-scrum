@@ -470,14 +470,14 @@ describe("board/backlog fetch scope (PROJ-1114)", () => {
 });
 
 describe("epic filter (server-side, PROJ-211)", () => {
-	it("sends parentId when a specific epic is selected", async () => {
+	it("sends ancestorId when a specific epic is selected (its stories and their tasks)", async () => {
 		const mockFetch = setupEpicFetch();
 		render(<IssueList />);
 		await waitForLoaded();
 
 		await selectEpicOption("PROJ-10 Epic One");
 
-		await waitFor(() => expect(lastListUrl(mockFetch)).toContain("parentId=epic1"));
+		await waitFor(() => expect(lastListUrl(mockFetch)).toContain("ancestorId=epic1"));
 	});
 
 	it("sends noParent + excludeTypeIds for the 'No epic' option", async () => {
@@ -494,18 +494,18 @@ describe("epic filter (server-side, PROJ-211)", () => {
 		});
 	});
 
-	it("sends neither parentId nor noParent when reset to all epics", async () => {
+	it("sends neither ancestorId nor noParent when reset to all epics", async () => {
 		const mockFetch = setupEpicFetch();
 		render(<IssueList />);
 		await waitForLoaded();
 
 		await selectEpicOption("PROJ-10 Epic One");
-		await waitFor(() => expect(lastListUrl(mockFetch)).toContain("parentId=epic1"));
+		await waitFor(() => expect(lastListUrl(mockFetch)).toContain("ancestorId=epic1"));
 
 		await selectEpicOption("All epics");
 		await waitFor(() => {
 			const url = lastListUrl(mockFetch);
-			expect(url).not.toContain("parentId=");
+			expect(url).not.toContain("ancestorId=");
 			expect(url).not.toContain("noParent=");
 		});
 	});
@@ -522,13 +522,13 @@ describe("epic filter (server-side, PROJ-211)", () => {
 		);
 	});
 
-	it("reads ?epic= from URL on mount and sends parentId on the first fetch", async () => {
+	it("reads ?epic= from URL on mount and sends ancestorId on the first fetch", async () => {
 		history.replaceState(null, "", "/?epic=epic1");
 		const mockFetch = setupEpicFetch();
 		render(<IssueList />);
 		await waitForLoaded();
 
-		await waitFor(() => expect(lastListUrl(mockFetch)).toContain("parentId=epic1"));
+		await waitFor(() => expect(lastListUrl(mockFetch)).toContain("ancestorId=epic1"));
 	});
 
 	it("removes the epic param from URL when filter is reset to all", async () => {
