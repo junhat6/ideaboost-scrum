@@ -20,7 +20,8 @@
 
 上流のソースは「Projektor」のまま。名前は設定から入れる。
 - 動いている画面と API: `deploy/laminar/wrangler.jsonc` の `BRAND_NAME=Laminar`・`BRAND_MARK=L`（上流の `/api/config/brand` の仕組み）。
-- 最初の表示（ビルド済みの HTML・JS・manifest・アイコン）: `deploy/laminar/brand.mjs` がデプロイ前に `apps/web/dist` を書き換える。フォント名の「Projektor Mono」は残す。L のアイコンは `deploy/laminar/brand/`。
+- 最初の表示（ビルド済みの HTML・JS・manifest・アイコン）: `deploy/laminar/brand.mjs` がデプロイ前に `apps/web/dist` を書き換える。フォント名の「Projektor Mono」は残す。
+- アイコン（サングラスのクマ）: `deploy/laminar/brand/` に手描きの SVG が 2 枚（`bear.svg` は細部まで、`favicon.svg` は 16〜32px 用に口・レンズの光・耳の内側を省いた版）。PNG と `favicon.ico` は `node deploy/laminar/brand/render.mjs` で作ってコミットする。`brand.mjs` がビルド後に favicon（svg・ico）、`apple-touch-icon.png`（180）、manifest のアイコン（maskable は `icon-maskable-*`）、ヘッダー左上の印（文字の L の上に `favicon.svg` を重ねる）を差し替える。上流の HTML の形が変わって差し替えが当たらないときは、デプロイを止める。上流のソースは書き換えていない。
 - ホストは `laminar.junhat6.com`。旧 `scrum.junhat6.com` の画面は 301 で移し、`/api`・`/bot`・`/mcp` と認証の経路は両方で答える（`deploy/laminar/entry.ts`）。Worker・D1・KV・R2 の名前は最初の `ideaboost-scrum` のまま。
 - `LICENSE` の著作権表示は上流のまま残す（MIT の条件）。
 
