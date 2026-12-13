@@ -179,6 +179,9 @@ export const ListIssuesSchema = z
 		// the schema (rather than folded silently into z.string()) so both surfaces document it.
 		assignee: z.union([z.literal("me"), z.string()]).optional(),
 		parentId: z.string().optional(),
+		// Issues under this one at any depth (children, their children, …), e.g. an epic's
+		// stories and their tasks. The web app's epic filter uses it.
+		ancestorId: z.string().optional(),
 		noParent: BooleanQueryParam.optional(),
 		typeId: TaxonomyIdSchema.optional(),
 		excludeTypeIds: z.string().optional(),

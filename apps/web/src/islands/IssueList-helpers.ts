@@ -32,7 +32,8 @@ function applyEpicParams(
 	hideEpics: boolean,
 	taskTypes: readonly KeyedById[]
 ): void {
-	if (filterEpicId && filterEpicId !== "none") qs.set("parentId", filterEpicId);
+	// The epic's stories and their tasks too (an epic → story → task tree).
+	if (filterEpicId && filterEpicId !== "none") qs.set("ancestorId", filterEpicId);
 	if (filterEpicId === "none") qs.set("noParent", "true");
 	// Epic exclusion runs server-side (PROJ-211): both "Hide epics" and the
 	// "No epic" option drop epic-typed issues via excludeTypeIds, so the result

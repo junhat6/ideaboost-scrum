@@ -175,6 +175,15 @@ const PlanOp = z
 const UnplanOp = z.object({ op: z.literal("unplan"), ref: Ref }).strict();
 
 /**
+ * Genres as Epics: each genre is an Epic of the project (title = the genre) and a PBI with a
+ * genre is that Epic's child, so Projektor's Epics tab and epic filter show the same
+ * grouping. The pbi op's genre keeps the parent in step; this op links the PBIs that have a
+ * genre but no parent yet (the one-time move of the record written before), making the
+ * Epics that are missing. Nothing is removed.
+ */
+const EpicsOp = z.object({ op: z.literal("epics") }).strict();
+
+/**
  * A GitHub PR and the PBIs / Tasks it is for (their refs). The same repo + number is one PR:
  * sending it again updates its state and replaces its links. Refs Laminar doesn't have are
  * skipped. Written by the bot, so no webhook secret is needed.
@@ -224,6 +233,7 @@ export const ScrumOpSchema = z.discriminatedUnion("op", [
 	PrOp,
 	PersonOp,
 	UnpersonOp,
+	EpicsOp,
 ]);
 export type ScrumOp = z.infer<typeof ScrumOpSchema>;
 
