@@ -1,5 +1,6 @@
 import { PlusIcon } from "@heroicons/react/24/outline";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { ja, jaf } from "../laminar/ja";
 import { useAccessGate } from "../utils/access-gate";
 import { apiFetch } from "../utils/api-client";
 import { projectBadgeStyle } from "../utils/project-color";
@@ -175,11 +176,11 @@ function useProjectCreateForm(workspaceSlug: string | undefined, onCreated: (p: 
 		const description = formDesc.trim() || undefined;
 
 		if (!name) {
-			setFormError("Name is required.");
+			setFormError(ja("Name is required."));
 			return;
 		}
 		if (!key || !/^[A-Z0-9]+$/.test(key) || key.length > 10) {
-			setFormError("Key must be 1–10 alphanumeric characters.");
+			setFormError(ja("Key must be 1–10 alphanumeric characters."));
 			return;
 		}
 
@@ -323,7 +324,7 @@ export default function ProjectList({ workspaceSlug }: { workspaceSlug?: string 
 	if (error)
 		return (
 			<p role="alert" class="text-red-600">
-				Failed to load projects: {error}
+				{jaf("Failed to load projects: {error}", { error: error })}
 			</p>
 		);
 
@@ -333,7 +334,7 @@ export default function ProjectList({ workspaceSlug }: { workspaceSlug?: string 
 				<Switch checked={showArchived} onChange={setShowArchived} label="Show archived" />
 				{isPublicViewer ? (
 					<p class="text-xs text-text-muted m-0">
-						Read-only demo — projects can't be created here.
+						{ja("Read-only demo — projects can't be created here.")}
 					</p>
 				) : (
 					!createForm.formOpen && (

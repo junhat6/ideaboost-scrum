@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
+import { jaf } from "../laminar/ja";
 import { ApiError, apiFetch } from "../utils/api-client";
 
 interface LimitEntry {
@@ -150,7 +151,7 @@ export default function ResourceLimits({ workspaceSlug }: { workspaceSlug?: stri
 	if (error)
 		return (
 			<p role="alert" class="text-danger-text">
-				Failed to load resource limits: {error}
+				{jaf("Failed to load resource limits: {error}", { error: error })}
 			</p>
 		);
 	if (!data) return <p aria-live="polite">Loading…</p>;

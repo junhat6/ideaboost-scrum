@@ -1,5 +1,6 @@
 import { ArrowLeftIcon, ExclamationTriangleIcon } from "@heroicons/react/24/outline";
 import { useCallback, useEffect, useState } from "preact/hooks";
+import { jaf } from "../laminar/ja";
 import { formatIssueRef } from "../lib/issue-ref";
 import { currentProject } from "../lib/project-context";
 import { ApiError, apiFetch } from "../utils/api-client";
@@ -866,7 +867,7 @@ export default function IssueDetail({
 	if (loadError)
 		return (
 			<p role="alert" class="text-danger-text">
-				Failed to load issue: {loadError}
+				{jaf("Failed to load issue: {error}", { error: loadError })}
 			</p>
 		);
 	if (!issueId && !resolving)

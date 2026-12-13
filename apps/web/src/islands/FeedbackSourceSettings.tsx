@@ -1,4 +1,5 @@
 import { useState } from "preact/hooks";
+import { ja } from "../laminar/ja";
 import { apiFetch } from "../utils/api-client";
 import FeedbackSetupSnippet from "./FeedbackSetupSnippet";
 import { Button } from "./ui/Button";
@@ -175,9 +176,11 @@ function DangerZone({
 			<div class={SECTION}>
 				<h2 class={H2}>Danger zone</h2>
 				<p class="m-0 text-[0.875rem] text-text-base">
-					{rotate
-						? "Rotate the token? The current token stops working immediately; update your site with the new one."
-						: "Revoke this source permanently? Its token stops working for good. Past feedback is kept."}
+					{ja(
+						rotate
+							? "Rotate the token? The current token stops working immediately; update your site with the new one."
+							: "Revoke this source permanently? Its token stops working for good. Past feedback is kept."
+					)}
 				</p>
 				<span class="inline-flex gap-2 flex-wrap">
 					<Button variant="danger" size="sm" onClick={rotate ? onRotate : onRevoke}>
@@ -306,7 +309,7 @@ export default function FeedbackSourceSettings({
 						<h2 class={H2}>Send feedback from your site</h2>
 						{newToken && (
 							<p class="m-0 text-[0.8rem] text-danger-text">
-								New token below. Copy it now: it is shown only once.
+								{ja("New token below. Copy it now: it is shown only once.")}
 							</p>
 						)}
 						<FeedbackSetupSnippet token={newToken} />

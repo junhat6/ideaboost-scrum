@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { ja } from "../laminar/ja";
+import { ja, jaf } from "../laminar/ja";
 import { apiFetch } from "../utils/api-client";
 import { resolveWorkspaceSlug } from "../utils/workspace";
 import type { ProjectLookup as ProjectLite } from "./board-utils";
@@ -172,7 +172,7 @@ function useGroupActions(
 			setNewName("");
 			await refetch();
 		} catch (e) {
-			setCreateErr(isForbidden(e) ? "Only admins can create groups." : String(e));
+			setCreateErr(isForbidden(e) ? ja("Only admins can create groups.") : String(e));
 		} finally {
 			setBusy(false);
 		}
@@ -970,8 +970,9 @@ interface GuardProps {
 function GroupManagerGuard({ slug, loading, forbidden, error, data, children }: GuardProps) {
 	if (!slug) return <div class={CARD}>{ja("No workspace configured.")}</div>;
 	if (loading) return <div class={CARD}>Loading…</div>;
-	if (forbidden) return <div class={CARD}>Only workspace owners and admins can manage groups.</div>;
-	if (error) return <div class={CARD}>Error: {error}</div>;
+	if (forbidden)
+		return <div class={CARD}>{ja("Only workspace owners and admins can manage groups.")}</div>;
+	if (error) return <div class={CARD}>{jaf("Error: {error}", { error })}</div>;
 	if (!data) return null;
 	return children(data);
 }

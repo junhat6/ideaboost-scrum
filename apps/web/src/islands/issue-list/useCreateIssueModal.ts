@@ -1,5 +1,6 @@
 import type { Dispatch, StateUpdater } from "preact/hooks";
 import { useEffect, useState } from "preact/hooks";
+import { ja, jaf } from "../../laminar/ja";
 import { ApiOfflineError, apiFetch } from "../../utils/api-client";
 import type { Issue, TaskStatus } from "../board-utils";
 import { buildCreateIssuePayload, buildOptimisticIssue } from "../IssueList-helpers";
@@ -139,8 +140,8 @@ export function useCreateIssueModal({
 		} catch (err) {
 			setCreateError(
 				err instanceof ApiOfflineError
-					? "You're offline — the issue wasn't created. Try again once your connection returns."
-					: `Failed to create issue: ${String(err)}`
+					? ja("You're offline — the issue wasn't created. Try again once your connection returns.")
+					: jaf("Failed to create issue: {error}", { error: String(err) })
 			);
 		} finally {
 			setSubmittingCreate(false);

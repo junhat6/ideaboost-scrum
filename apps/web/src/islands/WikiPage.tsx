@@ -1,7 +1,7 @@
 import { Bars3Icon, ChevronRightIcon, PlusIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import { Fragment, type RefObject } from "preact";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
-import { ja } from "../laminar/ja";
+import { ja, jaf } from "../laminar/ja";
 import { currentProject, ensureProjectResolved, projectReady } from "../lib/project-context";
 import { slugify } from "../lib/slugify";
 import { safeDecodeURIComponent } from "../lib/urls";
@@ -2125,7 +2125,7 @@ function WikiMainContent(
 		}
 		return (
 			<p role="alert" class="text-danger-text">
-				Failed to load page: {props.error}
+				{jaf("Failed to load page: {error}", { error: props.error })}
 			</p>
 		);
 	}
@@ -2830,7 +2830,7 @@ function useWikiAttachments(workspaceSlug: string | undefined, page: WikiPageDat
 			await apiFetch(`/api/files/${attachmentId}`, { workspaceSlug, method: "DELETE" });
 		} catch (e) {
 			setUploadFormOpen(true);
-			setUploadError(`Couldn't delete attachment: ${String(e)}`);
+			setUploadError(jaf("Couldn't delete attachment: {error}", { error: String(e) }));
 			return;
 		}
 		await fetchAttachments(page.id);
@@ -3065,12 +3065,12 @@ function isWikiSaveConflict(e: unknown): boolean {
 
 function wikiSaveErrorMessage(e: unknown): string {
 	if (isWikiSaveConflict(e)) {
-		return (
+		return ja(
 			"This page was changed by someone else since you started editing. Overwrite it with " +
-			"your version, or copy your text and reload to merge by hand."
+				"your version, or copy your text and reload to merge by hand."
 		);
 	}
-	return `Save failed: ${String(e)}`;
+	return jaf("Save failed: {error}", { error: String(e) });
 }
 
 function useWikiEditing(
@@ -3261,7 +3261,9 @@ function useWikiEditing(
 		draftBanner,
 		draftWarning:
 			editing && draftStatus === "failed"
-				? "Couldn't check for an unsaved draft from another device, so autosave is off for this edit. Save when you're done."
+				? ja(
+						"Couldn't check for an unsaved draft from another device, so autosave is off for this edit. Save when you're done."
+					)
 				: null,
 		flushDraftNow,
 		startEdit,
@@ -3296,7 +3298,10 @@ function useWikiRestore(
 		const when = new Date(revision.created_at * 1000).toLocaleString();
 		if (
 			!window.confirm(
-				`Restore this page to the version from ${when}? This creates a new revision — no history is lost.`
+				jaf(
+					"Restore this page to the version from {when}? This creates a new revision — no history is lost.",
+					{ when }
+				)
 			)
 		) {
 			return;
@@ -3321,10 +3326,12 @@ function useWikiRestore(
 		} catch (e) {
 			if (String(e).endsWith("failed: 409")) {
 				alert(
-					"This page was changed by someone else since you loaded it. Reload the page before restoring."
+					ja(
+						"This page was changed by someone else since you loaded it. Reload the page before restoring."
+					)
 				);
 			} else {
-				alert(`Restore failed: ${String(e)}`);
+				alert(jaf("Restore failed: {error}", { error: String(e) }));
 			}
 		} finally {
 			setRestoringId(null);
@@ -3373,7 +3380,7 @@ function useMovePage(
 			await fetchTree();
 			await fetchPage(page.slug);
 		} catch (e) {
-			setMoveError(`Move failed: ${String(e)}`);
+			setMoveError(jaf("Move failed: {error}", { error: String(e) }));
 		} finally {
 			setMoveSaving(false);
 		}
@@ -3413,7 +3420,7 @@ function useWikiVerify(
 			});
 			await fetchPage(page.slug);
 		} catch (e) {
-			setVerifyError(`Verify failed: ${String(e)}`);
+			setVerifyError(jaf("Verify failed: {error}", { error: String(e) }));
 		} finally {
 			setVerifying(false);
 		}
@@ -3482,7 +3489,7 @@ function useCreatePageForm(
 
 	async function submitCreate(): Promise<string | undefined> {
 		if (!createTitle.trim()) {
-			setCreateError("Title is required.");
+			setCreateError(ja("Title is required."));
 			return;
 		}
 		// Laminar: a Japanese title derives no slug here; leave it to the server, which
@@ -3508,7 +3515,7 @@ function useCreatePageForm(
 			await fetchTree();
 			return created.slug;
 		} catch (e) {
-			setCreateError(`Create failed: ${String(e)}`);
+			setCreateError(jaf("Create failed: {error}", { error: String(e) }));
 		} finally {
 			setCreateSaving(false);
 		}
@@ -3604,7 +3611,10 @@ function createWikiActions(
 		// this used to claim the opposite.
 		if (
 			!window.confirm(
-				`Delete "${page.title}"? The page (and any children) will move to trash for 30 days. You can undo this right after, or restore it from the trash later.`
+				jaf(
+					'Delete "{title}"? The page (and any children) will move to trash for 30 days. You can undo this right after, or restore it from the trash later.',
+					{ title: page.title }
+				)
 			)
 		) {
 			return;
@@ -3624,7 +3634,7 @@ function createWikiActions(
 			history.pushState(null, "", "/wiki");
 			await fetchTree();
 			showUndoToast({
-				message: `"${deletedPage.title}" moved to trash.`,
+				message: jaf('"{title}" moved to trash.', { title: deletedPage.title }),
 				undo: async () => (await undeleteWikiPage(deletedPage.id, workspaceSlug)).slug,
 				afterUndo: async (restoredSlug) => {
 					navigateTo(restoredSlug || deletedPage.slug);
@@ -3632,7 +3642,7 @@ function createWikiActions(
 				},
 			});
 		} catch (e) {
-			alert(`Delete failed: ${String(e)}`);
+			alert(jaf("Delete failed: {error}", { error: String(e) }));
 		}
 	}
 
@@ -4356,7 +4366,7 @@ function UndoToastBar({ toast, onDismiss }: { toast: UndoToast; onDismiss: () =>
 		try {
 			result = await current.undo();
 		} catch (e) {
-			setUndoError(`Undo failed: ${String(e)}`);
+			setUndoError(jaf("Undo failed: {error}", { error: String(e) }));
 			setUndoing(false);
 			return;
 		}

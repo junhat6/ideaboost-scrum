@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { ja } from "../laminar/ja";
 import { safeDecodeURIComponent } from "../lib/urls";
 import { apiFetch } from "../utils/api-client";
 import { useIsWorkspaceAdmin } from "../utils/workspace-role";
@@ -259,7 +260,7 @@ export default function FeedbackSourceDetail({
 	if (!source) {
 		return (
 			<div class="p-6 text-center text-text-muted bg-surface rounded-lg border border-border">
-				Feedback source not found.
+				{ja("Feedback source not found.")}
 			</div>
 		);
 	}

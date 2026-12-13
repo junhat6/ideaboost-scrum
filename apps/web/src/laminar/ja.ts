@@ -176,6 +176,84 @@ const JA: Record<string, string> = {
 	"No pages yet": "ページはまだない",
 	"No backlog issues match the current filters.": "今の絞り込みに合う Backlog の Issue はない。",
 	"No issues match the current filters.": "今の絞り込みに合う Issue はない。",
+
+	// ── エラー・確認・通知の文（値を差し込む文は {name} を jaf() で埋める） ──
+	"Failed to load projects: {error}": "Project を読み込めなかった: {error}",
+	"Failed to load projects": "Project を読み込めなかった",
+	"Failed to load connected applications: {error}":
+		"つながっているアプリを読み込めなかった: {error}",
+	"Failed to load issue: {error}": "Issue を読み込めなかった: {error}",
+	"Failed to load issues: {error}": "Issue を読み込めなかった: {error}",
+	"Failed to load resource limits: {error}": "リソースの上限を読み込めなかった: {error}",
+	"Failed to load tokens: {error}": "トークンを読み込めなかった: {error}",
+	"Failed to load feedback: {error}": "Feedback を読み込めなかった: {error}",
+	"Failed to load page: {error}": "ページを読み込めなかった: {error}",
+	"Error: {error}": "エラー: {error}",
+	"Failed to create epic: {error}": "Epic を作れなかった: {error}",
+	"Failed to create issue: {error}": "Issue を作れなかった: {error}",
+	"Save failed: {error}": "保存できなかった: {error}",
+	"Delete failed: {error}": "削除できなかった: {error}",
+	"Couldn't delete attachment: {error}": "添付を削除できなかった: {error}",
+	"Failed to post comment: {error}": "コメントを送れなかった: {error}",
+	"Undo failed: {error}": "元に戻せなかった: {error}",
+	"Status update failed: {error}": "状態を変えられなかった: {error}",
+	"Priority update failed: {error}": "優先度を変えられなかった: {error}",
+	"Issue {ref} not found": "Issue {ref} が見つからない",
+	'"{title}" moved to trash.': "「{title}」をゴミ箱に移した。",
+	"Restore this page to the version from {when}? This creates a new revision — no history is lost.":
+		"{when} の版に戻しますか？新しい revision として残るので、履歴は消えません。",
+	'Delete "{title}"? The page (and any children) will move to trash for 30 days. You can undo this right after, or restore it from the trash later.':
+		"「{title}」を削除しますか？ページ（と子ページ）は 30 日間ゴミ箱に入ります。直後に元に戻すか、後でゴミ箱から戻せます。",
+	"Key must be 1–10 alphanumeric characters.": "Key は 1〜10 文字の英数字にしてください。",
+	"Read-only demo — projects can't be created here.":
+		"読み取り専用のデモ。ここでは Project を作れない。",
+	"Enter the expiry as a whole number of days, like 90":
+		"期限は 90 のような日数（整数）で入れてください",
+	"Expiry must be between 1 and 365 days": "期限は 1〜365 日にしてください",
+	"Only workspace owners and admins can manage groups.":
+		"Group を管理できるのは workspace の owner と admin だけ。",
+	"Only admins can create groups.": "Group を作れるのは admin だけ。",
+	"Delete this issue?": "この Issue を削除しますか？",
+	"This cannot be undone.": "元に戻せません。",
+	"You have an unsaved description edit.": "保存していない説明の編集がある。",
+	"Enter an issue reference (e.g. PROJ-12)": "Issue の参照を入れてください（例: PROJ-12）",
+	"Format must be KEY-NUMBER (e.g. PROJ-12)": "KEY-NUMBER の形にしてください（例: PROJ-12）",
+	"Delete this comment?": "このコメントを削除しますか？",
+	"Enter a number, like 3 or 0.5": "3 や 0.5 のような数を入れてください",
+	"Couldn't check for an unsaved draft from another device, so autosave is off for this edit. Save when you're done.":
+		"別の端末の保存していない下書きを確かめられなかったので、この編集では自動保存が止まっている。終わったら保存してください。",
+	"You're offline — the issue wasn't created. Try again once your connection returns.":
+		"オフラインのため Issue は作られなかった。つながったらもう一度試してください。",
+	"Link not found or expired": "リンクが無いか、期限が切れている",
+	"Something went wrong": "問題が起きた",
+	"This share link may have expired (links are valid for 3 days) or the URL is incorrect.":
+		"共有リンクの期限（3 日）が切れたか、URL が違う。",
+	"Unable to load the shared issue. Please try again later.":
+		"共有された Issue を読み込めなかった。後でもう一度試してください。",
+	"Feedback source not found.": "feedback source が見つからない。",
+	"You're offline — changes won't save until your connection returns.":
+		"オフライン。つながるまで変更は保存されない。",
+	"A sprint is already active. Only one sprint can be active at a time — the backend will reject activating a second one.":
+		"active な Sprint が既にある。active にできる Sprint は 1 つだけで、2 つ目は断られる。",
+	"Rotate the token? The current token stops working immediately; update your site with the new one.":
+		"トークンを替えますか？今のトークンはすぐ使えなくなるので、サイトを新しいトークンに直してください。",
+	"Revoke this source permanently? Its token stops working for good. Past feedback is kept.":
+		"この source を取り消しますか？トークンは二度と使えなくなります。これまでの Feedback は残ります。",
+	"New token below. Copy it now: it is shown only once.":
+		"新しいトークンは下にある。表示は一度だけなので、今コピーしてください。",
+	"Copy the token now. It is shown only once; rotate the source if you lose it.":
+		"トークンを今コピーしてください。表示は一度だけで、なくしたら source のトークンを替えてください。",
+	"This page was changed by someone else since you started editing. Overwrite it with your version, or copy your text and reload to merge by hand.":
+		"編集を始めた後に、誰かがこのページを変えた。自分の版で上書きするか、文をコピーしてから読み直し、手で合わせてください。",
+	"This page was changed by someone else since you loaded it. Reload the page before restoring.":
+		"読み込んだ後に、誰かがこのページを変えた。戻す前にページを読み直してください。",
+	"Restore failed: {error}": "戻せなかった: {error}",
+	"Move failed: {error}": "移せなかった: {error}",
+	"Verify failed: {error}": "確かめられなかった: {error}",
+	"Create failed: {error}": "作れなかった: {error}",
+	"Name is required.": "Name を入れてください。",
+	"Title is required.": "Title を入れてください。",
+	"Invalid share link.": "共有リンクが正しくない。",
 };
 
 /** 上流の英語の文を日本語にする。辞書に無ければ英語のまま返す。 */
@@ -184,6 +262,19 @@ export function ja(en: string | undefined): string | undefined;
 export function ja(en: string | undefined): string | undefined {
 	if (en === undefined) return undefined;
 	return JA[en] ?? en;
+}
+
+/** 文の中の {name} を値で埋める。 */
+export function fill(template: string, vars: Readonly<Record<string, string | number>>): string {
+	return template.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
+}
+
+/**
+ * 値を差し込む文。鍵は {name} の入った英語の文（例: "Failed to load projects: {error}"）。
+ * 文をつなぎ合わせず、日本語の側で値の位置を決める。
+ */
+export function jaf(en: string, vars: Readonly<Record<string, string | number>>): string {
+	return fill(JA[en] ?? en, vars);
 }
 
 /** 試験用: 辞書の鍵（上流の英語の文）の一覧。 */
