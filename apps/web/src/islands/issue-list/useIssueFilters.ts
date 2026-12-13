@@ -1,4 +1,5 @@
 import { useState } from "preact/hooks";
+import { initialSprintFilter } from "../../school/scrum/current-sprint";
 import type { SortKey } from "../board-utils";
 import type { SavedViewFilters } from "../saved-views";
 import type { DateField } from "./FiltersPopover";
@@ -11,7 +12,7 @@ function readInitialFilters() {
 		priorities: parseListParam(params.get("priority")),
 		project: params.get("project") ?? "",
 		epic: params.get("epic") ?? "",
-		sprintId: params.get("sprintId") ?? "",
+		sprintId: initialSprintFilter(params.get("project") ?? "", params.get("sprintId")),
 		hideEpics: params.get("hideEpics") === "1",
 		dateField: parseDateField(params.get("dateField")),
 		dateFrom: params.get("dateFrom") ?? "",

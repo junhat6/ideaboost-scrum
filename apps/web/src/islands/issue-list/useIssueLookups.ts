@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
+import { CURRENT_SPRINT } from "../../school/scrum/current-sprint";
 import { apiFetch } from "../../utils/api-client";
 import { fetchAllIssues } from "../../utils/paginate";
 import type { Issue, TaskStatus } from "../board-utils";
@@ -16,6 +17,9 @@ function useSprintLookups(
 	filterSprintId: string
 ) {
 	const [sprints, setSprints] = useState<Array<{ id: string; name: string; status: string }>>([]);
+	// Whether the active project's sprints have settled (success or failure), for the
+	// school project's "current sprint" filter (school/scrum/current-sprint.ts).
+	const [sprintsLoaded, setSprintsLoaded] = useState(false);
 	const [sprintDetail, setSprintDetail] = useState<SprintDetail | null>(null);
 
 	// Fetch project's sprints when project filter is active, or when a sprintId is set
@@ -24,6 +28,7 @@ function useSprintLookups(
 		const fallbackProjectId = !filterProject && sprintDetail ? sprintDetail.projectId : null;
 		if (!filterProject && !fallbackProjectId) {
 			setSprints([]);
+			setSprintsLoaded(true);
 			return;
 		}
 		(async () => {
@@ -46,13 +51,15 @@ function useSprintLookups(
 				setSprints(Array.isArray(data?.items) ? data.items : []);
 			} catch {
 				// non-fatal
+			} finally {
+				setSprintsLoaded(true);
 			}
 		})();
 	}, [filterProject, sprintDetail, workspaceSlug]);
 
 	// Fetch sprint details when a sprintId filter is active, for the sprint banner.
 	useEffect(() => {
-		if (!filterSprintId) {
+		if (!filterSprintId || filterSprintId === CURRENT_SPRINT) {
 			setSprintDetail(null);
 			return;
 		}
@@ -68,7 +75,7 @@ function useSprintLookups(
 		})();
 	}, [filterSprintId, workspaceSlug]);
 
-	return { sprints, setSprints, sprintDetail, setSprintDetail };
+	return { sprints, sprintsLoaded, setSprints, sprintDetail, setSprintDetail };
 }
 
 /**
@@ -91,7 +98,7 @@ export function useIssueLookups(
 	// list (PROJ-211) so the dropdown is complete and survives "Hide epics", which
 	// now excludes epic-typed issues from the list server-side.
 	const [epics, setEpics] = useState<Issue[]>([]);
-	const { sprints, setSprints, sprintDetail, setSprintDetail } = useSprintLookups(
+	const { sprints, sprintsLoaded, setSprints, sprintDetail, setSprintDetail } = useSprintLookups(
 		workspaceSlug,
 		filterProject,
 		filterSprintId
@@ -180,6 +187,7 @@ export function useIssueLookups(
 		taskTypesLoaded,
 		epics,
 		sprints,
+		sprintsLoaded,
 		sprintDetail,
 		setSprintDetail,
 		setSprints,

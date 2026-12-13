@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { jaf } from "../laminar/ja";
+import { CURRENT_SPRINT, currentSprintId } from "../school/scrum/current-sprint";
 import { useAccessGate } from "../utils/access-gate";
 import AccessPending from "./AccessPending";
 import { sortIssues } from "./board-utils";
@@ -52,6 +53,12 @@ export default function IssueList({ workspaceSlug }: Props) {
 		filterDateFrom: filters.filterDateFrom,
 		filterDateTo: filters.filterDateTo,
 	});
+	// School project: replace the "current sprint" placeholder with the active sprint's id.
+	const { filterSprintId, setFilterSprintId } = filters;
+	useEffect(() => {
+		if (filterSprintId === CURRENT_SPRINT && data.sprintsLoaded)
+			setFilterSprintId(currentSprintId(data.sprints));
+	}, [filterSprintId, setFilterSprintId, data.sprintsLoaded, data.sprints]);
 	const saved = useSavedViews(filters.filterProject, filters.filtersBundle, filters.applyFilters);
 	const createModal = useCreateIssueModal({
 		workspaceSlug,
