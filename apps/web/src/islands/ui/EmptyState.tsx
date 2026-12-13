@@ -1,4 +1,5 @@
 import type { ComponentChildren } from "preact";
+import { ja } from "../../laminar/ja";
 
 export interface EmptyStateProps {
 	title: string;
@@ -25,8 +26,8 @@ export function EmptyState({
 	return (
 		<div class={classes}>
 			{icon}
-			<p class="text-sm font-medium text-text-base">{title}</p>
-			{description && <p class="text-xs text-text-muted max-w-[28rem]">{description}</p>}
+			<p class="text-sm font-medium text-text-base">{ja(title)}</p>
+			{description && <p class="text-xs text-text-muted max-w-[28rem]">{ja(description)}</p>}
 			{action && <div class="mt-2">{action}</div>}
 		</div>
 	);

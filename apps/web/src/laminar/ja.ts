@@ -114,6 +114,68 @@ const JA: Record<string, string> = {
 		"同じプロジェクトの権限を持つメンバーのまとまり。",
 	"API keys that let external tools or AI agents act on your behalf.":
 		"外部のツールや AI エージェントがあなたの代わりに動くための API キー。",
+	// ── 空の画面の文 ──
+	"No projects yet.": "Project はまだない。",
+	"No API tokens yet.": "API トークンはまだない。",
+	"Create a token to allow agents and scripts to authenticate.":
+		"エージェントやスクリプトが認証できるよう、トークンを作ってください。",
+	"No epics yet": "Epic はまだない",
+	"Epics group related issues into a larger goal so you can track progress at a glance. Create one with “New epic”.":
+		"Epic は関連する Issue を大きな目標にまとめ、進み具合をひと目で追えるようにする。「New epic」で作れる。",
+	"No epics match the active filters.": "絞り込みに合う Epic はない。",
+	"No new feedback": "新しい Feedback なし",
+	"Everything has been triaged. Switch the status filter to All to see older items.":
+		"すべて仕分け済み。古いものは状態の絞り込みを All にすると見られる。",
+	"No feedback yet": "Feedback はまだない",
+	"Submissions appear here as soon as a site or app posts to one of this project's feedback sources.":
+		"サイトやアプリがこのプロジェクトの feedback source に送ると、ここに出る。",
+	"Collect feedback from your users": "利用者から Feedback を集める",
+	"A feedback source is a collection point, such as an in-app widget or a survey, with its own submit token. Create one, then paste the snippet into your site or app.":
+		"feedback source は、アプリ内のウィジェットやアンケートのような集め口で、専用の送信トークンを持つ。作ってから、スニペットをサイトやアプリに貼ってください。",
+	"No feedback sources yet. Ask a workspace owner or admin to create one.":
+		"feedback source はまだない。workspace の owner か admin に作ってもらってください。",
+	"No activity yet": "まだ動きはない",
+	"No page open": "ページを開いていない",
+	"Pick a page from the list, search for one, or start a new page with “New page”.":
+		"一覧から選ぶか、探すか、「New page」で新しいページを作ってください。",
+	"No groups yet.": "Group はまだない。",
+	"You don't belong to any groups yet. An owner or admin can add you to one.":
+		"まだどの Group にも入っていない。owner か admin が加えられる。",
+	"No connected applications.": "つながっているアプリはない。",
+	"Add this workspace as a connector in Claude to authorize one — it will appear here, and you can withdraw it at any time.":
+		"Claude でこの workspace をコネクタとして足すと、ここに出る。いつでも取り消せる。",
+	"No completed sprints yet": "完了した Sprint はまだない",
+	"No sprints yet.": "Sprint はまだない。",
+	"Create a sprint to organise issues into time-boxed iterations.":
+		"Sprint を作ると、Issue を期間を区切った回にまとめられる。",
+	"No project specified. Add ?projectId= to the URL.":
+		"プロジェクトが指定されていない。URL に ?projectId= を足してください。",
+	"No project specified.": "プロジェクトが指定されていない。",
+	"No workspace configured.": "workspace が設定されていない。",
+	"No issues assigned to you": "あなたに割り当てられた Issue はない",
+	"You have no issues across any project.": "どのプロジェクトにもあなたの Issue はない。",
+	'You have no open issues. Toggle "Include done" to see completed ones.':
+		"開いている Issue はない。完了したものは「Include done」で見られる。",
+	"No issues yet.": "Issue はまだない。",
+	"No wiki pages yet.": "Wiki のページはまだない。",
+	"No members yet.": "メンバーはまだいない。",
+	"No completed issues yet": "完了した Issue はまだない",
+	"No review-latency data yet": "Review latency のデータはまだない",
+	"No WIP data yet": "WIP のデータはまだない",
+	"No arrivals or completions yet": "作られた Issue も完了した Issue もまだない",
+	"No issues currently in progress or review": "進行中か review 中の Issue はない",
+	"No issues in this window yet": "この期間の Issue はまだない",
+	"No file claims in this window yet": "この期間のファイルの claim はまだない",
+	"No claim conflicts in this window": "この期間に claim のぶつかりはない",
+	"Agents aren't queuing up over the same files — that's a healthy sign for fleet parallelism.":
+		"エージェントが同じファイルで待っていない。並行作業がうまくいっている印。",
+	"No child issues yet.": "子の Issue はまだない。",
+	"No comments yet.": "コメントはまだない。",
+	"Nothing needs verification": "確かめが要るページはない",
+	"No matching pages": "合うページはない",
+	"No pages yet": "ページはまだない",
+	"No backlog issues match the current filters.": "今の絞り込みに合う Backlog の Issue はない。",
+	"No issues match the current filters.": "今の絞り込みに合う Issue はない。",
 };
 
 /** 上流の英語の文を日本語にする。辞書に無ければ英語のまま返す。 */

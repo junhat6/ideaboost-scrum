@@ -1,6 +1,7 @@
 import { Bars3Icon, ChevronRightIcon, PlusIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import { Fragment, type RefObject } from "preact";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
+import { ja } from "../laminar/ja";
 import { currentProject, ensureProjectResolved, projectReady } from "../lib/project-context";
 import { slugify } from "../lib/slugify";
 import { safeDecodeURIComponent } from "../lib/urls";
@@ -608,7 +609,7 @@ function StalePagesList({
 }) {
 	if (loading) return <p class="text-[0.8rem] text-text-muted m-0">Loading…</p>;
 	if (results.length === 0)
-		return <p class="text-[0.8rem] text-text-muted m-0">Nothing needs verification</p>;
+		return <p class="text-[0.8rem] text-text-muted m-0">{ja("Nothing needs verification")}</p>;
 	return (
 		<ul class="list-none m-0 p-0">
 			{results.map((r) => (
@@ -642,7 +643,7 @@ function FilteredPagesList({
 }) {
 	if (loading) return <p class="text-[0.8rem] text-text-muted m-0">Loading…</p>;
 	if (results.length === 0)
-		return <p class="text-[0.8rem] text-text-muted m-0">No matching pages</p>;
+		return <p class="text-[0.8rem] text-text-muted m-0">{ja("No matching pages")}</p>;
 	return (
 		<ul class="list-none m-0 p-0">
 			{results.map((r) => (
@@ -685,7 +686,7 @@ function PageTreeList({
 					onNavigate={onNavigate}
 				/>
 			))}
-			{tree.length === 0 && <li class="text-[0.8rem] text-text-muted">No pages yet</li>}
+			{tree.length === 0 && <li class="text-[0.8rem] text-text-muted">{ja("No pages yet")}</li>}
 		</ul>
 	);
 }

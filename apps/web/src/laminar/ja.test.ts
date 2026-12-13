@@ -1,13 +1,15 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { GLOSSARY_TERMS } from "../islands/glossary-definitions";
 import { METRIC_DEFINITIONS } from "../islands/metric-definitions";
 import { JA_KEYS, ja } from "./ja";
 
+// test-setup.ts が ja() を素通しにしている。ここでは本物を使う。
+vi.unmock("./ja");
+
 const here = dirname(fileURLToPath(import.meta.url));
-const read = (rel: string) => readFileSync(join(here, rel), "utf8");
 
 describe("ja", () => {
 	it("辞書に無い文は英語のまま返す", () => {
@@ -37,13 +39,11 @@ describe("ja", () => {
 
 	// 上流が英語の文を変えると辞書に当たらなくなる。鍵が今も上流のソースにあるかを見る。
 	it("辞書の鍵はどれも上流のソースに今もある", () => {
-		const sources = [
-			"../islands/metric-definitions.ts",
-			"../islands/glossary-definitions.ts",
-			"../islands/MetricsDashboard.tsx",
-			"../islands/charts/CodeHeatmap.tsx",
-		]
-			.map(read)
+		const files = readdirSync(join(here, "../islands"), { recursive: true, encoding: "utf8" })
+			.filter((f) => /\.tsx?$/.test(f) && !/\.test\./.test(f))
+			.map((f) => join(here, "../islands", f));
+		const sources = files
+			.map((f) => readFileSync(f, "utf8"))
 			// 上流は長い文を "…" +\n "…" で折る。つなぎ直してから探す。
 			.map((s) => s.replace(/"\s*\+\s*\n\s*"/g, ""))
 			.join("\n");

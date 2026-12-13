@@ -1,6 +1,7 @@
 import { ArrowRightIcon, PlusIcon } from "@heroicons/react/24/outline";
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useState } from "preact/hooks";
+import { ja } from "../laminar/ja";
 import {
 	currentProject,
 	ensureProjectResolved,
@@ -214,7 +215,7 @@ function VelocityChart({ data, loading }: { data: SprintVelocity[]; loading: boo
 			{loading ? (
 				<p class="text-sm text-text-muted m-0">Loading velocity…</p>
 			) : data.length === 0 ? (
-				<p class="text-sm text-text-muted m-0">No completed sprints yet</p>
+				<p class="text-sm text-text-muted m-0">{ja("No completed sprints yet")}</p>
 			) : (
 				<div>
 					<div class="flex items-end gap-2 h-[148px]">
@@ -727,7 +728,7 @@ export default function SprintManager({ workspaceSlug }: Props) {
 	// "No project specified" is the scoped-mode gate only: in global mode a
 	// null projectId is expected (the page lists every project).
 	if (!isGlobal && !projectId && !loading) {
-		return <p class="text-text-muted">No project specified. Add ?projectId= to the URL.</p>;
+		return <p class="text-text-muted">{ja("No project specified. Add ?projectId= to the URL.")}</p>;
 	}
 
 	if (loading) return <p aria-live="polite">Loading sprints…</p>;
@@ -1134,8 +1135,10 @@ function SprintList({
 	if (sprints.length === 0) {
 		return (
 			<div class="p-8 text-center text-text-muted bg-surface rounded-lg border border-border">
-				<p class="m-0 mb-2">No sprints yet.</p>
-				<p class="m-0 text-sm">Create a sprint to organise issues into time-boxed iterations.</p>
+				<p class="m-0 mb-2">{ja("No sprints yet.")}</p>
+				<p class="m-0 text-sm">
+					{ja("Create a sprint to organise issues into time-boxed iterations.")}
+				</p>
 			</div>
 		);
 	}

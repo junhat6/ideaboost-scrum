@@ -89,8 +89,11 @@
 | `apps/web/src/islands/GlossaryHelp.tsx` | `ja` の import、ナビとタブの i の説明を `ja()` に通す |
 | `apps/web/src/islands/MetricsDashboard.tsx` | `ja` の import、4 枚の数の上の文と、畳んだ欄の説明を `ja()` に通す |
 | `bundle-budget.json` | 最初に読む JS の基準に `ja.js` を足す |
+| `apps/web/src/islands/ui/EmptyState.tsx`・`apps/web/src/islands/metrics/flow-charts.tsx`（`EmptyChartState`） | 空の画面の題と説明を `ja()` に通す（この 2 つを使う画面は個別に直さない） |
+| `apps/web/src/islands/` の `ConnectorManager`・`SprintManager`・`TokenManager`・`MyIssues`・`ProjectLanding`・`GroupManager`・`MetricsDashboard`・`charts/CodeHeatmap`・`FeedbackInbox`・`IssueDetailParts`・`WikiPage`・`issue-list/BacklogView`・`issue-list/ListSection` | `ja` の import、空の画面の文を `ja("…")` で包む（複数行の JSX の文は 1 本の文字列にした） |
+| `apps/web/vitest.config.ts` | `setupFiles` に `./src/laminar/test-setup.ts` を足す。上流の試験は英語の文を確かめるので、試験の中では `ja()` を素通しにする（訳は `ja.test.ts` で確かめる） |
 
-足しただけ: `apps/web/src/laminar/ja.ts`・`apps/web/src/laminar/ja.test.ts`。
+足しただけ: `apps/web/src/laminar/ja.ts`・`apps/web/src/laminar/ja.test.ts`・`apps/web/src/laminar/test-setup.ts`。
 
 ## 上流の workflow を fork で止めている所
 

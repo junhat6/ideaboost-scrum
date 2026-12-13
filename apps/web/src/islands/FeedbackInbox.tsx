@@ -1,5 +1,6 @@
 import { PlusIcon } from "@heroicons/react/24/outline";
 import { useCallback, useEffect, useState } from "preact/hooks";
+import { ja } from "../laminar/ja";
 import {
 	currentProject,
 	ensureProjectResolved,
@@ -70,7 +71,7 @@ function SourceCard({ source, summary }: { source: FeedbackSource; summary?: Sou
 			</div>
 			<span class="text-xs text-text-muted">
 				{total === 0 ? (
-					"No feedback yet"
+					ja("No feedback yet")
 				) : (
 					<>
 						{fresh > 0 && <strong class="text-accent">{fresh} new</strong>}
@@ -80,7 +81,7 @@ function SourceCard({ source, summary }: { source: FeedbackSource; summary?: Sou
 				)}
 			</span>
 			<span class="text-xs text-text-muted">
-				{lastSeenAt > 0 ? `Last activity ${formatDate(lastSeenAt)}` : "No activity yet"}
+				{lastSeenAt > 0 ? `Last activity ${formatDate(lastSeenAt)}` : ja("No activity yet")}
 			</span>
 		</a>
 	);

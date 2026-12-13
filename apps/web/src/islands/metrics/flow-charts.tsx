@@ -1,5 +1,6 @@
 import { useMemo } from "preact/hooks";
 import uPlot from "uplot";
+import { ja } from "../../laminar/ja";
 import UplotChart, { createTooltipPlugin } from "../charts/UplotChart";
 
 export interface ThroughputPoint {
@@ -58,7 +59,9 @@ export function readChartSeqColors() {
 }
 
 export function EmptyChartState({ message }: { message: string }) {
-	return <div class="flex items-center justify-center h-24 text-sm text-text-muted">{message}</div>;
+	return (
+		<div class="flex items-center justify-center h-24 text-sm text-text-muted">{ja(message)}</div>
+	);
 }
 
 export function tickIndices(width: number, labels: readonly string[]): number[] {
