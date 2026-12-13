@@ -1,4 +1,5 @@
 import type { ComponentChildren } from "preact";
+import { ja } from "../../laminar/ja";
 
 export interface FieldProps {
 	label: string;
@@ -38,7 +39,7 @@ export function Field({
 					{error}
 				</p>
 			) : (
-				help && <p class="mt-1 text-xs text-text-muted">{help}</p>
+				help && <p class="mt-1 text-xs text-text-muted">{ja(help)}</p>
 			)}
 		</div>
 	);

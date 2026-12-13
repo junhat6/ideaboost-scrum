@@ -1,7 +1,7 @@
 import { ArrowRightIcon, PlusIcon } from "@heroicons/react/24/outline";
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useState } from "preact/hooks";
-import { ja } from "../laminar/ja";
+import { ja, jax } from "../laminar/ja";
 import {
 	currentProject,
 	ensureProjectResolved,
@@ -788,7 +788,9 @@ function ActiveSprintNotice({ sprints, isGlobal }: { sprints: Sprint[]; isGlobal
 	if (isGlobal && active.length > 1) {
 		return (
 			<div role="status" class={ACTIVE_SPRINT_NOTICE_CLASS}>
-				<strong>{active.length} sprints</strong> are currently active across projects.
+				{jax("{count} are currently active across projects.", {
+					count: <strong>{active.length} sprints</strong>,
+				})}
 			</div>
 		);
 	}
@@ -957,7 +959,7 @@ function CreateSprintForm({
 						id="spr-goal"
 						class="w-full px-3 py-[0.4rem] border border-border rounded text-sm bg-bg text-text-base"
 						type="text"
-						placeholder="What do you want to achieve this sprint?"
+						placeholder={ja("What do you want to achieve this sprint?")}
 						value={createGoal}
 						onInput={(e) => onGoalChange((e.target as HTMLInputElement).value)}
 						maxLength={280}

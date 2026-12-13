@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { ja } from "../../laminar/ja";
+import { ja, jax } from "../../laminar/ja";
 import { apiFetch } from "../../utils/api-client";
 import { SectionHeading } from "../MetricHelp";
 
@@ -216,8 +216,10 @@ function CodeHeatmapEmptyState() {
 		<div class="py-8 text-center">
 			<p class="m-0 text-sm text-text-base">{ja("No file claims in this window yet")}</p>
 			<p class="m-0 mt-1 text-[0.78rem] text-text-muted">
-				This view is fed by <code class="text-[0.78rem]">claim_files</code> — it fills in once
-				agents claim files while working issues on this project.
+				{jax(
+					"This view is fed by {code} — it fills in once agents claim files while working issues on this project.",
+					{ code: <code class="text-[0.78rem]">claim_files</code> }
+				)}
 			</p>
 		</div>
 	);

@@ -1,4 +1,5 @@
 import { PlusIcon } from "@heroicons/react/24/outline";
+import { jaf } from "../../laminar/ja";
 import { getBacklogIssues, type Issue } from "../board-utils";
 import { Button } from "../ui/Button";
 import type { ViewMode } from "./types-view";
@@ -21,7 +22,10 @@ function countLabel(view: ViewMode, filtered: Issue[], totalIssues: number, scop
 }
 
 function searchCountLabel(results: readonly SearchResult[], query: string): string {
-	return `${results.length} result${results.length !== 1 ? "s" : ""} for «${query.trim()}»`;
+	return jaf(
+		results.length !== 1 ? "{count} results for «{query}»" : "{count} result for «{query}»",
+		{ count: results.length, query: query.trim() }
+	);
 }
 
 interface HeaderRowProps {

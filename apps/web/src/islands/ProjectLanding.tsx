@@ -443,7 +443,7 @@ function DescriptionView({
 			onKeyDown={(e) => {
 				if (e.key === "Enter" || e.key === " ") onStartEdit();
 			}}
-			title="Click to edit description"
+			title={ja("Click to edit description")}
 			aria-label="Edit project description"
 		>
 			{project.description ? (

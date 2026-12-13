@@ -334,7 +334,7 @@ export default function FeedbackInbox({ workspaceSlug, projectId: projectIdProp 
 					<h2 class={`${H2} mb-3`}>Sources</h2>
 					{isAdmin === false && (
 						<p class="m-0 mb-3 text-[0.8rem] text-text-muted">
-							Workspace owners and admins create and configure sources.
+							{ja("Workspace owners and admins create and configure sources.")}
 						</p>
 					)}
 					<div class={GRID}>

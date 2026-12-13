@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { GLOSSARY_TERMS } from "../islands/glossary-definitions";
 import { METRIC_DEFINITIONS } from "../islands/metric-definitions";
-import { JA_KEYS, ja, jaf } from "./ja";
+import { JA_KEYS, ja, jaf, jax } from "./ja";
 
 // test-setup.ts が ja() を素通しにしている。ここでは本物を使う。
 vi.unmock("./ja");
@@ -42,15 +42,26 @@ describe("ja", () => {
 		expect(jaf("Not in the dictionary: {x}", { x: 1 })).toBe("Not in the dictionary: 1");
 	});
 
+	it("部品を差し込む文は、部品を日本語の文の中の位置に置く", () => {
+		const code = { tag: "code" };
+		expect(jax("No issue ID provided. Add {code} to the URL.", { code })).toEqual([
+			"Issue の ID がない。URL に ",
+			code,
+			" を足してください。",
+		]);
+	});
+
 	it("日本語は元の英語より長くしない", () => {
 		for (const en of JA_KEYS) expect(ja(en).length, en).toBeLessThanOrEqual(en.length);
 	});
 
 	// 上流が英語の文を変えると辞書に当たらなくなる。鍵が今も上流のソースにあるかを見る。
 	it("辞書の鍵はどれも上流のソースに今もある", () => {
-		const files = readdirSync(join(here, "../islands"), { recursive: true, encoding: "utf8" })
-			.filter((f) => /\.tsx?$/.test(f) && !/\.test\./.test(f))
-			.map((f) => join(here, "../islands", f));
+		const files = ["../islands", "../pages"].flatMap((dir) =>
+			readdirSync(join(here, dir), { recursive: true, encoding: "utf8" })
+				.filter((f) => /\.(tsx?|astro)$/.test(f) && !/\.test\./.test(f))
+				.map((f) => join(here, dir, f))
+		);
 		const sources = files
 			.map((f) => readFileSync(f, "utf8"))
 			// 上流は長い文を "…" +\n "…" で折る。つなぎ直してから探す。

@@ -204,8 +204,10 @@ export default function ConnectorManager({ workspaceSlug: propWorkspaceSlug }: P
 	if (forbidden) {
 		return (
 			<div class="p-4 bg-surface border border-border rounded-md text-text-muted">
-				<strong>Signed-in members only.</strong> Connectors are personal credentials, so the shared
-				read-only demo viewer has none to show.
+				<strong>{ja("Signed-in members only.")}</strong>{" "}
+				{ja(
+					"Connectors are personal credentials, so the shared read-only demo viewer has none to show."
+				)}
 			</div>
 		);
 	}

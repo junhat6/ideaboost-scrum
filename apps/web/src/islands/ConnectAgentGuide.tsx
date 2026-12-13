@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
+import { ja, jaf } from "../laminar/ja";
 import { apiFetch } from "../utils/api-client";
 import { resolveWorkspaceSlug } from "../utils/workspace";
 import { Button } from "./ui/Button";
@@ -35,14 +36,15 @@ export default function ConnectAgentGuide({ workspaceSlug: propWorkspaceSlug }: 
 
 	return (
 		<div class="mb-6 px-5 py-4 bg-surface border border-border rounded-lg">
-			<h3 class="m-0 mb-3 text-base font-semibold text-text-base">Set up in three steps</h3>
+			<h3 class="m-0 mb-3 text-base font-semibold text-text-base">{ja("Set up in three steps")}</h3>
 			<ol class="m-0 mb-3 pl-5 list-decimal text-sm text-text-base [&>li]:mb-1.5">
-				<li>In Claude, go to Settings → Connectors and click "Add custom connector."</li>
+				<li>{ja('In Claude, go to Settings → Connectors and click "Add custom connector."')}</li>
 				<li>
-					Paste this server URL{mcpUrl ? "" : " (loading…)"}, leave request headers empty, and click
-					Add.
+					{jaf("Paste this server URL{loading}, leave request headers empty, and click Add.", {
+						loading: mcpUrl ? "" : " (loading…)",
+					})}
 				</li>
-				<li>Sign in when prompted, then approve the consent screen.</li>
+				<li>{ja("Sign in when prompted, then approve the consent screen.")}</li>
 			</ol>
 			{mcpUrl && (
 				<div class="flex items-center gap-2">
@@ -53,8 +55,9 @@ export default function ConnectAgentGuide({ workspaceSlug: propWorkspaceSlug }: 
 				</div>
 			)}
 			<p class="m-0 mt-3 text-xs text-text-muted">
-				What you can see and do is automatically scoped to your workspace role and group access — no
-				token or admin step needed.
+				{ja(
+					"What you can see and do is automatically scoped to your workspace role and group access — no token or admin step needed."
+				)}
 			</p>
 		</div>
 	);

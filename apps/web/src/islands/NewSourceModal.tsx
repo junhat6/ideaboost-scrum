@@ -126,8 +126,9 @@ function NewSourceForm({
 					onInput={(e) => setOrigins((e.target as HTMLTextAreaElement).value)}
 				/>
 				<p id="fs-origins-help" class="mt-1 text-xs text-text-muted">
-					Sites whose browser code may post to this source (scheme and host, no path). Leave empty
-					for server-side calls or to accept any origin.
+					{ja(
+						"Sites whose browser code may post to this source (scheme and host, no path). Leave empty for server-side calls or to accept any origin."
+					)}
 				</p>
 			</div>
 			<div class="flex gap-2">

@@ -889,8 +889,9 @@ function FactoryHealthBand({ factoryHealth }: { factoryHealth: FlowMetrics["fact
 		>
 			<div class="mb-8">
 				<p class="m-0 mb-3 text-[0.72rem] text-text-muted">
-					Fault signals for the factory itself, for the selected window — a low background rate is
-					normal; watch the trend, not any single nonzero tile
+					{ja(
+						"Fault signals for the factory itself, for the selected window — a low background rate is normal; watch the trend, not any single nonzero tile"
+					)}
 				</p>
 				<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
 					<HealthTile metricId="lease-expiries" value={factoryHealth.leaseExpiries} />

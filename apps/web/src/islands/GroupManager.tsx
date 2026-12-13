@@ -225,9 +225,11 @@ function RoleBanner(props: Readonly<{ role: string; isAdmin: boolean }>) {
 		<div class={INFO}>
 			<span class={ROLE_TAG}>{props.role}</span>
 			<span>
-				{props.isAdmin
-					? "You manage which groups can access which projects."
-					: "Only owners and admins manage groups. Below are the groups that grant you access."}
+				{ja(
+					props.isAdmin
+						? "You manage which groups can access which projects."
+						: "Only owners and admins manage groups. Below are the groups that grant you access."
+				)}
 			</span>
 		</div>
 	);
@@ -552,7 +554,7 @@ function GroupGrantsSection({
 			<div class="mb-2">
 				{detail.grants.length === 0 && (
 					<div class="text-[0.8rem] text-text-muted mb-2">
-						No grants — this group opens no projects.
+						{ja("No grants — this group opens no projects.")}
 					</div>
 				)}
 				{detail.grants.map((g) => (

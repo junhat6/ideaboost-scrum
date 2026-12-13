@@ -1,6 +1,6 @@
 import { ArrowLeftIcon, ExclamationTriangleIcon } from "@heroicons/react/24/outline";
 import { useCallback, useEffect, useState } from "preact/hooks";
-import { jaf } from "../laminar/ja";
+import { jaf, jax } from "../laminar/ja";
 import { formatIssueRef } from "../lib/issue-ref";
 import { currentProject } from "../lib/project-context";
 import { ApiError, apiFetch } from "../utils/api-client";
@@ -873,7 +873,7 @@ export default function IssueDetail({
 	if (!issueId && !resolving)
 		return (
 			<p class="text-text-muted">
-				No issue ID provided. Add <code>?id=…</code> to the URL.
+				{jax("No issue ID provided. Add {code} to the URL.", { code: <code>?id=…</code> })}
 			</p>
 		);
 	// PROJ-431: paint as soon as the core issue is known rather than waiting on the
