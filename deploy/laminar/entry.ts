@@ -6,10 +6,12 @@
 // - Every request reaches the Worker (run_worker_first: true) so the redirect also covers the
 //   static pages; files that exist are still served from ASSETS, and the rest fall through to
 //   the app (its SPA fallback).
-// - The hourly cron (wrangler.jsonc) reads the school's PRs from GitHub (pr-sync.ts); the daily
-//   one is the upstream app's.
+// - The hourly cron (wrangler.jsonc) reads the school's PRs from GitHub (pr-sync.ts) and moves
+//   unfinished work of an ended sprint to the next one (carry.ts); the daily one is the
+//   upstream app's.
 import type { Env } from "@projektor/types";
 import api from "../../apps/api/src/index";
+import { carryOverAll } from "../../apps/api/src/school/scrum/carry";
 import { syncSchoolPrs } from "../../apps/api/src/school/scrum/pr-sync";
 
 export const SCHOOL_PR_CRON = "17 * * * *";
@@ -36,6 +38,13 @@ export default {
 	},
 	async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {
 		if (controller.cron !== SCHOOL_PR_CRON) return api.scheduled(controller, env, ctx);
+		ctx.waitUntil(
+			carryOverAll(env.DB).then(
+				// Counts only.
+				(r) => console.log("school carry-over", JSON.stringify(r.map(({ workspaceId: _, ...x }) => x))),
+				(e) => console.error("school carry-over failed", e instanceof Error ? e.message : String(e))
+			)
+		);
 		ctx.waitUntil(
 			syncSchoolPrs(env.DB).then(
 				// Counts and repository names only: no titles, no logins.

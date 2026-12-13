@@ -23,6 +23,7 @@ import { createProject } from "../../services/projects";
 import { createSprint, updateSprint } from "../../services/sprints";
 import type { ServiceCtx } from "../../services/types";
 import { seedSchoolDefaults } from "../seed";
+import { carryOver } from "./carry";
 import { ensureEventLog } from "./events";
 import {
 	GENRES,
@@ -82,6 +83,9 @@ const TABLES = [
 	`CREATE TABLE IF NOT EXISTS school_pr_repos (workspace_id TEXT NOT NULL, repo TEXT NOT NULL, etag TEXT, checked_at INTEGER, status TEXT, PRIMARY KEY (workspace_id, repo))`,
 	`CREATE TABLE IF NOT EXISTS school_pr_meta (workspace_id TEXT NOT NULL, repo TEXT NOT NULL, number INTEGER NOT NULL, author TEXT, branch TEXT, opened_at TEXT, closed_at TEXT, refs TEXT, by_bot INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (workspace_id, repo, number))`,
 	`CREATE TABLE IF NOT EXISTS school_pr_guesses (workspace_id TEXT NOT NULL, repo TEXT NOT NULL, number INTEGER NOT NULL, issue_id TEXT NOT NULL, reason TEXT NOT NULL, PRIMARY KEY (workspace_id, repo, number, issue_id))`,
+	// Unfinished work moved to the next sprint by carry.ts: the item as it was at the move, so
+	// the sprint it left keeps its review numbers.
+	`CREATE TABLE IF NOT EXISTS school_carryovers (workspace_id TEXT NOT NULL, issue_id TEXT NOT NULL, from_sprint INTEGER NOT NULL, to_sprint INTEGER NOT NULL, at INTEGER NOT NULL, item TEXT, PRIMARY KEY (workspace_id, issue_id, from_sprint))`,
 	`CREATE TABLE IF NOT EXISTS school_baselines (workspace_id TEXT NOT NULL, sprint INTEGER NOT NULL, at INTEGER NOT NULL, actor TEXT NOT NULL, snapshot TEXT NOT NULL, PRIMARY KEY (workspace_id, sprint))`,
 ];
 const ready = new WeakSet<D1Database>();
@@ -460,7 +464,21 @@ export async function load(
 				.all<{ user_id: string }>()
 		).results.map((r) => r.user_id)
 	);
-	return { sprints, rows: rows.results, plan, prs, people, members };
+	const carried = (
+		await ctx.db
+			.prepare(
+				"SELECT issue_id, from_sprint, to_sprint, at, item FROM school_carryovers WHERE workspace_id = ? ORDER BY at"
+			)
+			.bind(ctx.workspaceId)
+			.all<{
+				issue_id: string;
+				from_sprint: number;
+				to_sprint: number;
+				at: number;
+				item: string | null;
+			}>()
+	).results;
+	return { sprints, rows: rows.results, plan, prs, people, members, carried };
 }
 
 export function snapshotOf(
@@ -524,11 +542,31 @@ export function snapshotOf(
 		plan: data.plan,
 		people: data.people,
 	};
+	// Work carried out of a sprint (carry.ts) still belongs to that sprint's review, as it was
+	// when it moved, unless it has come back to that sprint since.
+	const now = new Map([...snap.pbis, ...snap.tasks].map((i) => [i.id, i]));
+	const carriedFrom = (n: number) => {
+		const out: { pbis: ScrumItem[]; tasks: ScrumItem[] } = { pbis: [], tasks: [] };
+		for (const c of data.carried ?? []) {
+			if (c.from_sprint !== n || !c.item) continue;
+			const was = JSON.parse(c.item) as ScrumItem;
+			if (now.get(was.id)?.sprint === n) continue;
+			(was.kind === "task" ? out.tasks : out.pbis).push({ ...was, sprint: n });
+		}
+		return out;
+	};
 	const sprintNumbers = opts.sprint ? [opts.sprint] : snap.sprints.map((s) => s.number);
-	snap.summary = sprintNumbers.map((n) => sprintSummary(snap, n));
+	snap.summary = sprintNumbers.map((n) => {
+		const c = carriedFrom(n);
+		return sprintSummary(
+			{ pbis: [...snap.pbis, ...c.pbis], tasks: [...snap.tasks, ...c.tasks] },
+			n
+		);
+	});
 	if (opts.sprint) {
-		snap.pbis = snap.pbis.filter((p) => p.sprint === opts.sprint);
-		snap.tasks = snap.tasks.filter((t) => t.sprint === opts.sprint);
+		const c = carriedFrom(opts.sprint);
+		snap.pbis = [...snap.pbis.filter((p) => p.sprint === opts.sprint), ...c.pbis];
+		snap.tasks = [...snap.tasks.filter((t) => t.sprint === opts.sprint), ...c.tasks];
 	}
 	return snap;
 }
@@ -621,6 +659,7 @@ type Action =
 	| { kind: "person"; index: number; login: string; email?: string; userId?: string }
 	| { kind: "unperson"; index: number; login: string }
 	| { kind: "epics"; index: number }
+	| { kind: "carry"; index: number }
 	| { kind: "pr"; index: number; pr: PrRef & { title: string | null }; keys: string[] };
 
 interface HistoryRow {
@@ -1171,6 +1210,11 @@ function simulate(ops: ScrumOp[], data: Awaited<ReturnType<typeof load>>, now: (
 				results.push({ op: "epics", created: false, changed: ["parent"] });
 				break;
 			}
+			case "carry": {
+				actions.push({ kind: "carry", index });
+				results.push({ op: "carry", created: false, changed: ["sprint"] });
+				break;
+			}
 			case "unplan": {
 				if (!data.plan.some((p) => p.ref === op.ref))
 					throw ScrumError("plan_not_found", 404, index, op.ref);
@@ -1395,6 +1439,8 @@ async function execute(
 			const epics = await genreEpics(ctx, projectId, [...new Set(loose.map((r) => r.genre))]);
 			for (const r of loose)
 				await updateIssue(ctx, r.id, { parentId: epics.get(r.genre) as string });
+		} else if (a.kind === "carry") {
+			await carryOver(ctx.db, ctx.workspaceId, now());
 		} else if (a.kind === "person" || a.kind === "unperson") {
 			const ws = ctx.workspaceId;
 			const stmts = [

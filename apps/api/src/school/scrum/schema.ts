@@ -184,6 +184,13 @@ const UnplanOp = z.object({ op: z.literal("unplan"), ref: Ref }).strict();
 const EpicsOp = z.object({ op: z.literal("epics") }).strict();
 
 /**
+ * Carry-over now (carry.ts): once a sprint's review day is over and a later sprint has
+ * started, its unfinished PBIs and Tasks move to the current sprint. The hourly cron does the
+ * same; the morning sync sends it first so both sides agree before comparing.
+ */
+const CarryOp = z.object({ op: z.literal("carry") }).strict();
+
+/**
  * A GitHub PR and the PBIs / Tasks it is for (their refs). The same repo + number is one PR:
  * sending it again updates its state and replaces its links. Refs Laminar doesn't have are
  * skipped. Written by the bot, so no webhook secret is needed.
@@ -234,6 +241,7 @@ export const ScrumOpSchema = z.discriminatedUnion("op", [
 	PersonOp,
 	UnpersonOp,
 	EpicsOp,
+	CarryOp,
 ]);
 export type ScrumOp = z.infer<typeof ScrumOpSchema>;
 
