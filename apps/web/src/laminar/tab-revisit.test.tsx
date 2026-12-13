@@ -4,6 +4,8 @@ import { cleanup, render, screen, waitFor } from "@testing-library/preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import IssueList from "../islands/IssueList";
 import ProjectList from "../islands/ProjectList";
+import ProjectNav from "../islands/ProjectNav";
+import { __resetProjectStoreForTests } from "../lib/project-context";
 import { apiFetch } from "../utils/api-client";
 
 const PROJECT = {
@@ -110,5 +112,41 @@ describe("coming back to a tab", () => {
 		expect(screen.getByText(/Loading projects/)).toBeTruthy();
 		expect(screen.queryByText("書く前")).toBeNull();
 		await waitFor(() => expect(screen.getByText("書いた後")).toBeTruthy());
+	});
+});
+
+describe("ProjectNav kept across tab moves (Laminar)", () => {
+	it("titles the page with the incoming tab's label and moves the active tab", async () => {
+		__resetProjectStoreForTests();
+		const project = { id: "p1", key: "PROJ", name: "Sample", slug: "sample", color: null };
+		vi.stubGlobal(
+			"fetch",
+			vi.fn().mockImplementation((url: string) =>
+				Promise.resolve({
+					ok: true,
+					json: () => Promise.resolve(String(url).endsWith("/api/projects") ? [project] : project),
+				})
+			)
+		);
+		window.history.pushState({}, "", "/projects/view?projectId=p1");
+		render(<ProjectNav pageLabel="Overview" />);
+		await screen.findByText("Sample");
+		await waitFor(() => expect(document.title).toBe("Overview — Sample"));
+
+		// A ClientRouter move to Wiki: the persisted island keeps its first props.
+		const incoming = document.implementation.createHTMLDocument("Wiki — Laminar");
+		incoming.body.innerHTML = `<astro-island data-astro-transition-persist="project-nav" props='{"pageLabel":[0,"Wiki"]}'></astro-island>`;
+		const swap = Object.assign(new Event("astro:before-swap"), { newDocument: incoming });
+		document.dispatchEvent(swap);
+		window.history.pushState({}, "", "/wiki?projectId=p1");
+		document.title = "Wiki — Laminar";
+		document.dispatchEvent(new Event("astro:page-load"));
+
+		await waitFor(() => expect(document.title).toBe("Wiki — Sample"));
+		await waitFor(() =>
+			expect(screen.getByRole("link", { name: "Wiki" }).getAttribute("aria-current")).toBe("page")
+		);
+		await new Promise((r) => setTimeout(r, 20));
+		expect(document.title).toBe("Wiki — Sample");
 	});
 });

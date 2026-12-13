@@ -13,7 +13,7 @@ const { sourceId } = Astro.params as { sourceId: string };
 const workspaceSlug = import.meta.env.PUBLIC_WORKSPACE_SLUG as string | undefined;
 ---
 <Base title="Feedback source — Projektor">
-  <ProjectNav client:load transition:persist="project-nav" workspaceSlug={workspaceSlug} pageLabel="Feedback" />
+  <ProjectNav client:load transition:persist="project-nav" transition:persist-props workspaceSlug={workspaceSlug} pageLabel="Feedback" />
   <div class="page-container">
     <FeedbackSourceDetail client:load workspaceSlug={workspaceSlug} sourceId={sourceId} />
   </div>

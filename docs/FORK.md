@@ -106,10 +106,10 @@
 
 | ファイル | 何を | なぜ |
 |---|---|---|
-| `apps/web/src/utils/api-client.ts` | 書き込み（GET 以外）が成功したら `forgetRememberedState()` と保った答えを捨てる。`/auth/me` は 5 分、`/api/workspaces/:slug` は 30 秒、前の答えを返す | 書いた直後の画面に古い物を出さない。名前と権限をタブ毎に取り直さない |
+| `apps/web/src/utils/api-client.ts` | 書き込み（GET 以外。何も保存しない Daily の AI の下書き `POST /api/school/daily/ai` は除く）が成功したら `forgetRememberedState()` と保った答えを捨てる。`/auth/me` は 5 分、`/api/workspaces/:slug` は 30 秒、前の答えを返す | 書いた直後の画面に古い物を出さない。名前と権限をタブ毎に取り直さない |
 | `apps/web/src/layouts/Base.astro` | `AccountMenu` に `transition:persist="account-menu"`。ブランドの `<script>` に `astro:before-swap` で `freshRenderIslands` を呼ぶ 2 行 | 右上のアイコンが毎回くるくるしない。入ってくるページの島のビルド時の「Loading…」を消し、島を作り直しで描かせる（hydrate のずれを出さない） |
-| `apps/web/src/pages/**/*.astro`（`<ProjectNav` がある 11 ページ） | `transition:persist="project-nav"` | タブの帯を作り直さない |
-| `apps/web/src/islands/ProjectNav.tsx` | 選んだタブを `astro:page-load` のたびに読み直す | 持ち越すようにしたので |
+| `apps/web/src/pages/**/*.astro`（`<ProjectNav` がある 11 ページ） | `transition:persist="project-nav" transition:persist-props` | タブの帯を作り直さない。props が変わると Astro が島を hydrate し直し、Preact の木が重なって古い effect がタブ名を書き戻すので、props は写させない |
+| `apps/web/src/islands/ProjectNav.tsx` | 選んだタブとプロジェクトを `astro:page-load` のたびに読み直す。タブ名（`pageLabel`）は `astro:before-swap` で入ってくるページの島の props から読む | 持ち越すようにしたので |
 | `apps/web/src/lib/project-context.ts` | `settledProjectId()` を足す | 保った物を、URL の示すプロジェクトの物だけにする |
 | `apps/web/src/islands/issue-list/useIssueLookups.ts`・`useIssueListData.ts`・`useIssueFetching.ts` | 一覧・プロジェクト・種類・状態・Sprint・Epic を `useRememberedState` に。SCRUM の「今の Sprint」を Sprint が分かった描画で解く | Issues に戻ったとき、最初の描画で一覧を出す |
 | `apps/web/src/islands/ProjectLanding.tsx`・`SprintManager.tsx`・`EpicList.tsx`・`MetricsDashboard.tsx`・`FeedbackInbox.tsx`・`WikiPage.tsx`・`MyIssues.tsx`・`ProjectList.tsx` | 取った物を `useRememberedState` に。見せている物があるときは取り直しで「Loading…」に戻さない | 同上（各タブとサイドバー） |

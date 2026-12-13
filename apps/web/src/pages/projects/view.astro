@@ -7,7 +7,7 @@ import SchoolOverview from '../../school/scrum/SchoolOverview';
 const workspaceSlug = import.meta.env.PUBLIC_WORKSPACE_SLUG as string | undefined;
 ---
 <Base title="Project — Projektor">
-  <ProjectNav client:load transition:persist="project-nav" workspaceSlug={workspaceSlug} pageLabel="Overview" />
+  <ProjectNav client:load transition:persist="project-nav" transition:persist-props workspaceSlug={workspaceSlug} pageLabel="Overview" />
   <div class="page-container">
     <SchoolOverview client:load workspaceSlug={workspaceSlug} />
     <ProjectLanding client:load workspaceSlug={workspaceSlug} />

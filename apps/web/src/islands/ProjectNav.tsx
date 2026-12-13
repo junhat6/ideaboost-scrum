@@ -100,8 +100,25 @@ function measureContentWidth(el: HTMLElement): number {
 	return Math.max(el.clientWidth - paddingX, 0);
 }
 
+// The pageLabel prop the incoming page gives this island (Astro serialises
+// props as { name: [type, value] }).
+function readPageLabel(doc: Document | undefined): string | undefined {
+	const raw = doc
+		?.querySelector('astro-island[data-astro-transition-persist="project-nav"]')
+		?.getAttribute("props");
+	if (!raw) return undefined;
+	try {
+		const value = (JSON.parse(raw) as { pageLabel?: [number, unknown] }).pageLabel?.[1];
+		return typeof value === "string" ? value : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
 export default function ProjectNav({ workspaceSlug, pageLabel }: Props) {
 	const [activePath, setActivePath] = useState("");
+	const [, setLocationKey] = useState("");
+	const [livePageLabel, setLivePageLabel] = useState(pageLabel);
 	const [tabWidths, setTabWidths] = useState<number[] | null>(null);
 	const [containerWidth, setContainerWidth] = useState(0);
 	const [moreOpen, setMoreOpen] = useState(false);
@@ -115,10 +132,23 @@ export default function ProjectNav({ workspaceSlug, pageLabel }: Props) {
 		// Laminar: every project page persists this island across ClientRouter
 		// navigations (transition:persist="project-nav"), so it is not remounted
 		// per tab — follow the address bar on each page load instead of once.
-		const sync = () => setActivePath(window.location.pathname);
+		// The query (?projectId=…) can change while the path stays, so also
+		// re-render on every load to pick up the new hint.
+		const sync = () => {
+			setActivePath(window.location.pathname);
+			setLocationKey(window.location.href);
+		};
+		const readLabel = (e: Event) => {
+			const doc = (e as Event & { newDocument?: Document }).newDocument;
+			setLivePageLabel(readPageLabel(doc));
+		};
 		sync();
 		document.addEventListener("astro:page-load", sync);
-		return () => document.removeEventListener("astro:page-load", sync);
+		document.addEventListener("astro:before-swap", readLabel);
+		return () => {
+			document.removeEventListener("astro:page-load", sync);
+			document.removeEventListener("astro:before-swap", readLabel);
+		};
 	}, []);
 
 	const pathname =
@@ -135,6 +165,11 @@ export default function ProjectNav({ workspaceSlug, pageLabel }: Props) {
 			? null
 			: (window.location.pathname.match(/^\/projects\/([^/]+)\/issues\/\d+(?:\/|$)/)?.[1] ?? null);
 	const isIssueDetail = !!issuePathKey || pathname === "/issues/view";
+	// Laminar: the pages persist this island with transition:persist-props
+	// (re-hydrating it on new props would stack a second Preact tree whose old
+	// effects keep writing stale titles), so the pageLabel prop stays the first
+	// page's. `livePageLabel` follows the incoming page's prop instead.
+	const label = livePageLabel;
 
 	const hint =
 		typeof window === "undefined"
@@ -167,7 +202,7 @@ export default function ProjectNav({ workspaceSlug, pageLabel }: Props) {
 		if (isAllProjects) {
 			// Nothing to resolve — and deliberately no fetch: the header and
 			// tabs are the global ones.
-			if (pageLabel) document.title = `${pageLabel} — All Projects`;
+			if (label) document.title = `${label} — All Projects`;
 			return;
 		}
 		if (isIssueDetail && !hint) {
@@ -180,14 +215,14 @@ export default function ProjectNav({ workspaceSlug, pageLabel }: Props) {
 		}
 		let cancelled = false;
 		ensureProjectResolved(workspaceSlug, hint || null, matchesHint).then(() => {
-			if (!cancelled && pageLabel && currentProject.value) {
-				document.title = `${pageLabel} — ${currentProject.value.name}`;
+			if (!cancelled && label && currentProject.value) {
+				document.title = `${label} — ${currentProject.value.name}`;
 			}
 		});
 		return () => {
 			cancelled = true;
 		};
-	}, [workspaceSlug, hint, pageLabel, isAllProjects, isIssueDetail]);
+	}, [workspaceSlug, hint, label, isAllProjects, isIssueDetail]);
 
 	const project = currentProject.value;
 	const error = projectError.value;
