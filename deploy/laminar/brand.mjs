@@ -2,7 +2,8 @@
 // so the first paint already says Laminar. The icons are drawn in brand/ (see brand/render.mjs). The upstream sources keep "Projektor": the running app
 // gets the name from BRAND_NAME / BRAND_MARK (wrangler.jsonc), and this only fixes what is baked
 // into the HTML and bundles before that runs. "Projektor Mono" is a font name and stays.
-import { copyFileSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { copyFileSync, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -74,8 +75,26 @@ writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 if (!seen.mark || !seen.appleTouch || seen.ico !== seen.appleTouch || maskable !== 2) {
 	throw new Error(`brand: upstream markup changed (mark ${seen.mark}, apple-touch ${seen.appleTouch}, ico ${seen.ico}, maskable ${maskable})`);
 }
+// The service worker precaches the build's files with an md5 revision each, computed before this
+// script ran. Unhashed files we just changed (favicon.svg, icon-*.png, manifest.json) would keep the
+// upstream revision, so a browser with the worker installed would never fetch them again. Put the
+// revision of what is now in dist.
+const swPath = join(dist, "sw.js");
+let revised = 0;
+const sw = readFileSync(swPath, "utf8").replace(/\{url:"([^"]+)",revision:"([0-9a-f]{32})"\}/g, (entry, url, revision) => {
+	const file = join(dist, url);
+	if (!existsSync(file)) return entry;
+	const now = createHash("md5").update(readFileSync(file)).digest("hex");
+	if (now === revision) return entry;
+	revised++;
+	return `{url:"${url}",revision:"${now}"}`;
+});
+writeFileSync(swPath, sw);
+if (!sw.includes('url:"favicon.svg"') || revised < 4) {
+	throw new Error(`brand: sw.js precache not updated (revised ${revised}); icons would stay stale`);
+}
 const left = execLeft();
-console.log(`brand: ${files} files now say ${NAME}; icons replaced; ${left} "Projektor" left (font name)`);
+console.log(`brand: ${files} files now say ${NAME}; icons replaced; ${revised} sw revisions updated; ${left} "Projektor" left (font name)`);
 
 function execLeft() {
 	let n = 0;
