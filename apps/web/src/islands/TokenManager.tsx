@@ -1,7 +1,7 @@
 import { ExclamationTriangleIcon, PlusIcon } from "@heroicons/react/24/outline";
 import { buildMcpAddCommandMultiline } from "@projektor/types";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { ja } from "../laminar/ja";
+import { ja, jaf } from "../laminar/ja";
 import { apiFetch } from "../utils/api-client";
 import { formatUnixDate } from "../utils/date-input";
 import { resolveWorkspaceSlug } from "../utils/workspace";
@@ -152,9 +152,9 @@ function buildCreateTokenBody(
 export function validateExpiryDays(expiryDays: string): string | null {
 	const v = expiryDays.trim();
 	if (v === "") return null;
-	if (!/^\d+$/.test(v)) return "Enter the expiry as a whole number of days, like 90";
+	if (!/^\d+$/.test(v)) return ja("Enter the expiry as a whole number of days, like 90");
 	const n = Number(v);
-	if (n < 1 || n > 365) return "Expiry must be between 1 and 365 days";
+	if (n < 1 || n > 365) return ja("Expiry must be between 1 and 365 days");
 	return null;
 }
 
@@ -837,7 +837,7 @@ export default function TokenManager({ workspaceSlug: propWorkspaceSlug }: Props
 	if (error) {
 		return (
 			<p role="alert" class="text-danger-text">
-				Failed to load tokens: {error}
+				{jaf("Failed to load tokens: {error}", { error: error })}
 			</p>
 		);
 	}

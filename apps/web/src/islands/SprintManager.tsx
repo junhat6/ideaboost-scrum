@@ -897,8 +897,9 @@ function CreateSprintForm({
 
 			{activeCount >= 1 && (
 				<div role="alert" class={CREATE_FORM_ACTIVE_WARNING_CLASS}>
-					A sprint is already active. Only one sprint can be active at a time — the backend will
-					reject activating a second one.
+					{ja(
+						"A sprint is already active. Only one sprint can be active at a time — the backend will reject activating a second one."
+					)}
 				</div>
 			)}
 

@@ -11,7 +11,7 @@ import {
 	XMarkIcon,
 } from "@heroicons/react/24/outline";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { ja } from "../laminar/ja";
+import { ja, jaf } from "../laminar/ja";
 import { formatIssueRef, isValidIssueRef, normalizeIssueRef } from "../lib/issue-ref";
 import { parseStoryPoints } from "../lib/story-points";
 import { ApiError, apiFetch } from "../utils/api-client";
@@ -240,7 +240,7 @@ export function DeleteIssueButton({
 				goBack();
 				return;
 			}
-			setDeleteError(`Delete failed: ${String(e)}`);
+			setDeleteError(jaf("Delete failed: {error}", { error: String(e) }));
 		} finally {
 			setDeleting(false);
 		}
@@ -258,8 +258,8 @@ export function DeleteIssueButton({
 				{deleting ? "…" : "Delete"}
 			</Button>
 			<Dialog open={confirming} onClose={() => setConfirming(false)} ariaLabel="Delete issue?">
-				<h2 class="mb-2 text-lg font-bold text-text-base">Delete this issue?</h2>
-				<p class="m-0 mb-5 text-sm text-text-muted">This cannot be undone.</p>
+				<h2 class="mb-2 text-lg font-bold text-text-base">{ja("Delete this issue?")}</h2>
+				<p class="m-0 mb-5 text-sm text-text-muted">{ja("This cannot be undone.")}</p>
 				<div class="flex gap-2">
 					<Button type="button" variant="outline" onClick={() => setConfirming(false)}>
 						Cancel
@@ -350,7 +350,7 @@ export function TitleSection({
 			await fetchIssue();
 			setEditingTitle(false);
 		} catch (e) {
-			setSaveTitleError(`Save failed: ${String(e)}`);
+			setSaveTitleError(jaf("Save failed: {error}", { error: String(e) }));
 		} finally {
 			setSavingTitle(false);
 		}
@@ -481,7 +481,7 @@ function useBodyEditor(
 			await fetchIssue();
 			setEditingBody(false);
 		} catch (e) {
-			setSaveBodyError(`Save failed: ${String(e)}`);
+			setSaveBodyError(jaf("Save failed: {error}", { error: String(e) }));
 		} finally {
 			setSavingBody(false);
 		}
@@ -590,7 +590,7 @@ export function BodySection({
 
 			{!editingBody && hasDraft && (
 				<p class="mb-3 text-sm text-text-muted">
-					You have an unsaved description edit.{" "}
+					{ja("You have an unsaved description edit.")}{" "}
 					<button
 						type="button"
 						onClick={() => startEditBody(true)}
@@ -831,11 +831,11 @@ export function RelationsSection({
 	async function addLink() {
 		const ref = normalizeIssueRef(linkFormRef);
 		if (!ref) {
-			setLinkFormError("Enter an issue reference (e.g. PROJ-12)");
+			setLinkFormError(ja("Enter an issue reference (e.g. PROJ-12)"));
 			return;
 		}
 		if (!isValidIssueRef(ref)) {
-			setLinkFormError("Format must be KEY-NUMBER (e.g. PROJ-12)");
+			setLinkFormError(ja("Format must be KEY-NUMBER (e.g. PROJ-12)"));
 			return;
 		}
 
@@ -846,7 +846,7 @@ export function RelationsSection({
 			try {
 				resolved = await apiFetch<{ id: string }>(`/api/issues/${ref}`, { workspaceSlug });
 			} catch {
-				setLinkFormError(`Issue ${ref} not found`);
+				setLinkFormError(jaf("Issue {ref} not found", { ref }));
 				return;
 			}
 
@@ -1403,7 +1403,7 @@ function useAttachmentForms(
 		try {
 			await apiFetch(`/api/files/${attachmentId}`, { workspaceSlug, method: "DELETE" });
 		} catch (e) {
-			setDeleteError(`Couldn't delete attachment: ${String(e)}`);
+			setDeleteError(jaf("Couldn't delete attachment: {error}", { error: String(e) }));
 			return;
 		}
 		await fetchAttachments();
@@ -1655,14 +1655,14 @@ function useCommentEditing(
 			setEditingCommentId(null);
 			await fetchComments();
 		} catch (e) {
-			setEditCommentError(`Save failed: ${String(e)}`);
+			setEditCommentError(jaf("Save failed: {error}", { error: String(e) }));
 		} finally {
 			setSavingComment(false);
 		}
 	}
 
 	async function doDeleteComment(commentId: string) {
-		if (!window.confirm("Delete this comment?")) return;
+		if (!window.confirm(ja("Delete this comment?"))) return;
 		try {
 			await apiFetch(`/api/issues/${issueId}/comments/${commentId}`, {
 				workspaceSlug,
@@ -1724,7 +1724,7 @@ function useNewCommentForm(
 			setNewComment("");
 			await fetchComments();
 		} catch (e) {
-			setCommentError(`Failed to post comment: ${String(e)}`);
+			setCommentError(jaf("Failed to post comment: {error}", { error: String(e) }));
 		} finally {
 			setPostingComment(false);
 		}
@@ -1954,7 +1954,7 @@ function PointsField({
 	async function savePoints() {
 		const parsed = parseStoryPoints(pointsValue);
 		if (pointsValue.trim() !== "" && parsed === null) {
-			setPointsError("Enter a number, like 3 or 0.5");
+			setPointsError(ja("Enter a number, like 3 or 0.5"));
 			return;
 		}
 		setPointsError(null);

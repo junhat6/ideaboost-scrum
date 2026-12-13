@@ -1,7 +1,7 @@
 import { CheckIcon } from "@heroicons/react/24/outline";
 import type { RefObject } from "preact";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { ja } from "../laminar/ja";
+import { ja, jaf } from "../laminar/ja";
 import {
 	currentProject,
 	ensureProjectResolved,
@@ -150,7 +150,7 @@ function useDescriptionEditing(
 			onSaved(description);
 			setEditingDesc(false);
 		} catch (e) {
-			setSaveError(`Save failed: ${String(e)}`);
+			setSaveError(jaf("Save failed: {error}", { error: String(e) }));
 		} finally {
 			setSaving(false);
 		}
@@ -190,7 +190,7 @@ function useProjectColor(
 			});
 			onSaved(color);
 		} catch (e) {
-			setSaveError(`Save failed: ${String(e)}`);
+			setSaveError(jaf("Save failed: {error}", { error: String(e) }));
 		} finally {
 			setSaving(false);
 		}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
+import { ja } from "../laminar/ja";
 import { apiFetch } from "../utils/api-client";
 import FeedbackSetupSnippet from "./FeedbackSetupSnippet";
 import { Button } from "./ui/Button";
@@ -200,7 +201,7 @@ export default function NewSourceModal({
 			{newToken ? (
 				<div class="flex flex-col gap-3">
 					<p class="m-0 text-[0.8rem] text-danger-text">
-						Copy the token now. It is shown only once; rotate the source if you lose it.
+						{ja("Copy the token now. It is shown only once; rotate the source if you lose it.")}
 					</p>
 					<FeedbackSetupSnippet token={newToken} />
 					<Button type="button" variant="primary" size="sm" class="w-fit" onClick={onClose}>

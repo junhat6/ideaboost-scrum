@@ -1,6 +1,6 @@
 import { PlusIcon } from "@heroicons/react/24/outline";
 import { useCallback, useEffect, useState } from "preact/hooks";
-import { ja } from "../laminar/ja";
+import { ja, jaf } from "../laminar/ja";
 import {
 	currentProject,
 	ensureProjectResolved,
@@ -263,7 +263,7 @@ export default function FeedbackInbox({ workspaceSlug, projectId: projectIdProp 
 	if (error) {
 		return (
 			<p role="alert" class="text-danger-text">
-				Failed to load feedback: {error}
+				{jaf("Failed to load feedback: {error}", { error: error })}
 			</p>
 		);
 	}

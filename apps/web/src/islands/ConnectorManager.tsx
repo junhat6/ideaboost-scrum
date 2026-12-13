@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "preact/hooks";
-import { ja } from "../laminar/ja";
+import { ja, jaf } from "../laminar/ja";
 import { apiFetch } from "../utils/api-client";
 import { resolveWorkspaceSlug } from "../utils/workspace";
 import { Button } from "./ui/Button";
@@ -213,7 +213,7 @@ export default function ConnectorManager({ workspaceSlug: propWorkspaceSlug }: P
 	if (error) {
 		return (
 			<p role="alert" class="text-danger-text">
-				Failed to load connected applications: {error}
+				{jaf("Failed to load connected applications: {error}", { error: error })}
 			</p>
 		);
 	}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { ja } from "../laminar/ja";
+import { ja, jaf } from "../laminar/ja";
 import { formatIssueRef } from "../lib/issue-ref";
 import { statusDisplayName } from "../lib/status";
 import { issueUrl } from "../utils/issue-url";
@@ -208,7 +208,7 @@ export default function MyIssues({ workspaceSlug }: Props) {
 	if (error)
 		return (
 			<p role="alert" class="text-danger-text">
-				Failed to load issues: {error}
+				{jaf("Failed to load issues: {error}", { error: error })}
 			</p>
 		);
 

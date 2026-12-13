@@ -5,6 +5,7 @@ import {
 	LinkIcon,
 } from "@heroicons/react/24/outline";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { ja } from "../laminar/ja";
 import { apiFetch } from "../utils/api-client";
 import { applyShareBrand, type WorkspaceBrandDto } from "../utils/brand";
 import { renderMd, renderMermaidDiagrams } from "../utils/markdown";
@@ -59,11 +60,13 @@ function ErrorState({ error }: { error: string }) {
 					<ExclamationTriangleIcon className="mx-auto block h-12 w-12" aria-hidden="true" />
 				)}
 			</p>
-			<h2 class="mb-2">{isExpired ? "Link not found or expired" : "Something went wrong"}</h2>
+			<h2 class="mb-2">{ja(isExpired ? "Link not found or expired" : "Something went wrong")}</h2>
 			<p class="text-text-muted">
-				{isExpired
-					? "This share link may have expired (links are valid for 3 days) or the URL is incorrect."
-					: "Unable to load the shared issue. Please try again later."}
+				{ja(
+					isExpired
+						? "This share link may have expired (links are valid for 3 days) or the URL is incorrect."
+						: "Unable to load the shared issue. Please try again later."
+				)}
 			</p>
 			<a href="/" class="text-accent no-underline mt-6 inline-flex items-center gap-1">
 				<ArrowLeftIcon className="h-4 w-4" aria-hidden="true" /> Go to Projektor
@@ -137,7 +140,7 @@ export default function ShareView() {
 	useEffect(() => {
 		const m = window.location.pathname.match(/^\/share\/([^/]+)$/);
 		if (!m) {
-			setError("Invalid share link.");
+			setError(ja("Invalid share link."));
 			setLoading(false);
 			return;
 		}

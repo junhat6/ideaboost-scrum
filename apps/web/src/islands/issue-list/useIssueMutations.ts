@@ -1,5 +1,6 @@
 import type { Dispatch, StateUpdater } from "preact/hooks";
 import { useState } from "preact/hooks";
+import { jaf } from "../../laminar/ja";
 import { apiFetch } from "../../utils/api-client";
 import type { Issue, TaskStatus } from "../board-utils";
 
@@ -41,7 +42,7 @@ export function useIssueMutations(
 				body: { statusId },
 			});
 		} catch (e) {
-			setUpdateError(`Status update failed: ${String(e)}`);
+			setUpdateError(jaf("Status update failed: {error}", { error: String(e) }));
 			// Revert by refetching authoritative data
 			await fetchIssues();
 		} finally {
@@ -61,7 +62,7 @@ export function useIssueMutations(
 				body: { priority },
 			});
 		} catch (e) {
-			setUpdateError(`Priority update failed: ${String(e)}`);
+			setUpdateError(jaf("Priority update failed: {error}", { error: String(e) }));
 			await fetchIssues();
 		} finally {
 			setUpdatingPriorityId(null);

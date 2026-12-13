@@ -1,5 +1,6 @@
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon } from "@heroicons/react/24/outline";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { ja, jaf } from "../laminar/ja";
 import {
 	currentProject,
 	ensureProjectResolved,
@@ -274,7 +275,7 @@ function useProjectSelection(workspaceSlug: string | undefined) {
 		if (isGlobal) {
 			fetchProjects<ProjectMeta>(workspaceSlug)
 				.then((list) => setGlobalProjects(list))
-				.catch(() => setGlobalError("Failed to load projects"))
+				.catch(() => setGlobalError(ja("Failed to load projects")))
 				.finally(() => setGlobalReady(true));
 		} else {
 			ensureProjectResolved(workspaceSlug);
@@ -404,7 +405,7 @@ function useCreateEpicForm(
 			setShowCreate(false);
 			await fetchEpics();
 		} catch (e) {
-			setCreateError(`Failed to create epic: ${String(e)}`);
+			setCreateError(jaf("Failed to create epic: {error}", { error: String(e) }));
 		} finally {
 			setSubmitting(false);
 		}

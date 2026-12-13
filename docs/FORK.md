@@ -91,6 +91,7 @@
 | `bundle-budget.json` | 最初に読む JS の基準に `ja.js` を足す |
 | `apps/web/src/islands/ui/EmptyState.tsx`・`apps/web/src/islands/metrics/flow-charts.tsx`（`EmptyChartState`） | 空の画面の題と説明を `ja()` に通す（この 2 つを使う画面は個別に直さない） |
 | `apps/web/src/islands/` の `ConnectorManager`・`SprintManager`・`TokenManager`・`MyIssues`・`ProjectLanding`・`GroupManager`・`MetricsDashboard`・`charts/CodeHeatmap`・`FeedbackInbox`・`IssueDetailParts`・`WikiPage`・`issue-list/BacklogView`・`issue-list/ListSection` | `ja` の import、空の画面の文を `ja("…")` で包む（複数行の JSX の文は 1 本の文字列にした） |
+| `apps/web/src/islands/` の `ProjectList`・`ConnectorManager`・`IssueDetail`・`IssueDetailParts`・`IssueList`・`issue-list/useCreateIssueModal`・`issue-list/useIssueMutations`・`MyIssues`・`ResourceLimits`・`TokenManager`・`FeedbackInbox`・`FeedbackSourceDetail`・`FeedbackSourceSettings`・`NewSourceModal`・`WikiPage`・`GroupManager`・`EpicList`・`ProjectLanding`・`ShareView`・`OfflineBanner`・`SprintManager` | エラー・確認・通知の文を `ja("…")` で包む。値を差し込む文（`Failed to load …: ${error}` など）は `jaf("… {error}", { error })` にする（文をつなぎ合わせず、日本語の側で値の位置を決める） |
 | `apps/web/vitest.config.ts` | `setupFiles` に `./src/laminar/test-setup.ts` を足す。上流の試験は英語の文を確かめるので、試験の中では `ja()` を素通しにする（訳は `ja.test.ts` で確かめる） |
 
 足しただけ: `apps/web/src/laminar/ja.ts`・`apps/web/src/laminar/ja.test.ts`・`apps/web/src/laminar/test-setup.ts`。

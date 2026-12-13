@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { GLOSSARY_TERMS } from "../islands/glossary-definitions";
 import { METRIC_DEFINITIONS } from "../islands/metric-definitions";
-import { JA_KEYS, ja } from "./ja";
+import { JA_KEYS, ja, jaf } from "./ja";
 
 // test-setup.ts が ja() を素通しにしている。ここでは本物を使う。
 vi.unmock("./ja");
@@ -31,6 +31,15 @@ describe("ja", () => {
 			expect(ja(term.definition), id).not.toBe(term.definition);
 			expect(ja(term.label)).toBe(term.label);
 		}
+	});
+
+	it("値を差し込む文は、英語と日本語で差し込む名前が揃い、値で埋まる", () => {
+		const names = (t: string) => [...t.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+		for (const en of JA_KEYS) expect(names(ja(en)), en).toEqual(names(en));
+		expect(jaf("Failed to load projects: {error}", { error: "boom" })).toBe(
+			"Project を読み込めなかった: boom"
+		);
+		expect(jaf("Not in the dictionary: {x}", { x: 1 })).toBe("Not in the dictionary: 1");
 	});
 
 	it("日本語は元の英語より長くしない", () => {

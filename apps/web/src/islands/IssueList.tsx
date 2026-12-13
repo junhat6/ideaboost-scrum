@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
+import { jaf } from "../laminar/ja";
 import { useAccessGate } from "../utils/access-gate";
 import AccessPending from "./AccessPending";
 import { sortIssues } from "./board-utils";
@@ -71,7 +72,7 @@ export default function IssueList({ workspaceSlug }: Props) {
 	if (data.error) {
 		return (
 			<p role="alert" class="text-danger-text">
-				Failed to load issues: {data.error}
+				{jaf("Failed to load issues: {error}", { error: data.error })}
 			</p>
 		);
 	}
