@@ -145,6 +145,27 @@ describe("今 (the board's rule)", () => {
 	});
 });
 
+describe("今: the burndown", () => {
+	it("shows the sprint's hours burndown on the first screen, with the Sprints page's part", () => {
+		const { container } = render(
+			<SchoolOverviewView data={{ snap: SNAP, flow: FLOW }} today="2026-12-17" />
+		);
+		const chart = container.querySelector("[data-burndown]");
+		expect(chart?.textContent).toContain("バーンダウン");
+		expect(chart?.querySelector('svg[aria-label="バーンダウン（時間）"]')).not.toBeNull();
+		expect(chart?.textContent).not.toContain("全体");
+	});
+	it("says the chart is the whole sprint's while a genre or person is picked", () => {
+		history.replaceState(null, "", "/?genre=発信");
+		const { container } = render(
+			<SchoolOverviewView data={{ snap: SNAP, flow: FLOW }} today="2026-12-17" />
+		);
+		expect(container.querySelector("[data-burndown] h2")?.textContent).toBe(
+			"バーンダウン（Sprint 全体）"
+		);
+	});
+});
+
 describe("予定", () => {
 	it("puts the sprints, the plan and the presentation day on one axis", () => {
 		history.replaceState(null, "", "/?school=plan");
