@@ -88,6 +88,7 @@ export const schoolScrumOperations = [
 			"person {login, email | userId} (GitHub login → Laminar user; an email waits until that person signs in; reads show only login and linked), unperson {login}, " +
 			"epics {} (puts each PBI that has a genre and no parent under its genre's Epic, making the missing Epics). " +
 			"A genre is an Epic of the project (title = the genre); pbi.genre moves the PBI under it. " +
+			"carry {} (once a sprint's review day is over and a later sprint has started, its unfinished PBIs and Tasks move to the current sprint; the hourly cron does it too). " +
 			"pbi.weights: up to 6 {login, share} adding up to 100 (null clears); the values at sprint start are kept " +
 			"by baseline (taken automatically after the first day if not sent) and never replaced. " +
 			"An item with an unknown ref is created; a known ref is updated and `changed` lists what moved. " +
