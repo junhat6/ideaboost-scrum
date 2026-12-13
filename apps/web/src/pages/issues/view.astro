@@ -12,7 +12,7 @@ const workspaceSlug = import.meta.env.PUBLIC_WORKSPACE_SLUG as string | undefine
        the /issues/view?id=… entry it waits for the issue to publish its own
        project — never the sticky last-visited one. No pageLabel: IssueDetail
        sets the tab title to '<ref> - <title>' itself once the issue loads. -->
-  <ProjectNav client:load transition:persist="project-nav" workspaceSlug={workspaceSlug} />
+  <ProjectNav client:load transition:persist="project-nav" transition:persist-props workspaceSlug={workspaceSlug} />
   <!-- PROJ-438: the island can't ask for the issue until its bundle has downloaded and
        hydrated — measured at ~445ms on a mobile profile, with nothing else in flight.
        This runs during HTML parse instead and hands the in-flight response to

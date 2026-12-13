@@ -532,6 +532,15 @@ describe("apiFetch — kept between tab moves (Laminar)", () => {
 		expect(fetchMock).toHaveBeenCalledTimes(3);
 	});
 
+	it("keeps them after the daily's AI draft, which stores nothing", async () => {
+		const fetchMock = vi.fn().mockResolvedValue(ok({ user: { email: "a@example.test" } }));
+		vi.stubGlobal("fetch", fetchMock);
+		await apiFetch("/auth/me");
+		await apiFetch("/api/school/daily/ai", { method: "POST", body: { mode: "memo" } });
+		await apiFetch("/auth/me");
+		expect(fetchMock).toHaveBeenCalledTimes(2);
+	});
+
 	it("keeps them when the write fails", async () => {
 		vi.stubGlobal(
 			"fetch",

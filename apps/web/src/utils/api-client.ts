@@ -110,6 +110,16 @@ function stableTtl(path: string): number {
 	return STABLE_GETS.find(([re]) => re.test(path))?.[1] ?? 0;
 }
 
+// Laminar: POSTs that only ask for something back and store nothing — the daily's AI
+// draft (the teacher saves the result with a separate write). Opening Daily fires one,
+// and it must not count as a write that drops every remembered tab.
+const NON_WRITING_POSTS: ReadonlyArray<RegExp> = [/^\/api\/school\/daily\/ai$/];
+
+function writesData(path: string, method: string): boolean {
+	if (method === "GET") return false;
+	return !(method === "POST" && NON_WRITING_POSTS.some((re) => re.test(path)));
+}
+
 function forgetAfterWrite(): void {
 	stableGets.clear();
 	forgetRememberedState();
@@ -140,7 +150,7 @@ export async function apiFetch<T = unknown>(path: string, opts: ApiFetchOpts = {
 		// Laminar: after any successful write, no screen may draw from before it — drop
 		// what islands remembered from earlier tabs (lib/remembered-state.ts). This runs
 		// before the caller's own continuation, so the caller's follow-up state is kept.
-		if (method !== "GET") result.then(forgetAfterWrite, () => {});
+		if (writesData(path, method)) result.then(forgetAfterWrite, () => {});
 		return result;
 	}
 
