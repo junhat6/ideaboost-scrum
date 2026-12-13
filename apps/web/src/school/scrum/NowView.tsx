@@ -1,6 +1,8 @@
 // 今: the sprint's state in one colour and one sentence, then where each genre stands and
-// what needs a look (waiting for an answer, not started). The board's 今 screen.
+// what needs a look (waiting for an answer, not started). The board's 今 screen. The
+// sprint's hours burndown sits under the state, the same part as on the Sprints page.
 
+import { Burndown } from "./Burndown";
 import type { SchoolFilter } from "./filters";
 import { GENRE_COLORS, GENRES, nameOf, subject } from "./filters";
 import {
@@ -88,6 +90,14 @@ export function NowView({
 						))}
 					</div>
 				</section>
+				{flow.days.length > 0 && (
+					<section class="p-5 bg-surface rounded-lg" data-burndown>
+						<h2 class="m-0 mb-3 text-base font-semibold text-text-base">
+							バーンダウン{filter.genre || filter.who ? "（Sprint 全体）" : ""}
+						</h2>
+						<Burndown days={flow.days} />
+					</section>
+				)}
 				<section class="p-5 bg-surface rounded-lg">
 					<h2 class="m-0 mb-3 text-base font-semibold text-text-base">ジャンルごとの進み</h2>
 					<div class="flex flex-col gap-3">
