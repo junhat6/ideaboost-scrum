@@ -2,7 +2,8 @@
 // by school day (範囲 = scope with dropped work, 済み = done), the velocity with its
 // 3-sprint average, and each PBI's weights now and at sprint start. View-only: the bot
 // writes through /bot/scrum. Data: GET /api/school/scrum/flow (apps/api/src/school/scrum/flow.ts).
-import { useEffect, useState } from "preact/hooks";
+import { useEffect } from "preact/hooks";
+import { useRememberedState } from "../../lib/remembered-state";
 import { apiFetch } from "../../utils/api-client";
 import { Burndown, type FlowDay } from "./Burndown";
 
@@ -226,10 +227,17 @@ export default function SchoolSprintPanel({
 	sprintId: string | undefined;
 	workspaceSlug?: string;
 }) {
-	const [flow, setFlow] = useState<SchoolFlow | null>(null);
+	const school = projectKey === SCHOOL_PROJECT_KEY && !!sprintId;
+	// Shown at once when coming back to the tab; the fetch below replaces it.
+	const [flow, setFlow] = useRememberedState<SchoolFlow | null>(
+		school ? `school-sprint-panel:${sprintId}` : null,
+		null
+	);
 	useEffect(() => {
-		setFlow(null);
-		if (projectKey !== SCHOOL_PROJECT_KEY || !sprintId) return;
+		if (!school) {
+			setFlow(null);
+			return;
+		}
 		let live = true;
 		apiFetch<SchoolFlow>(`/api/school/scrum/flow?sprintId=${encodeURIComponent(sprintId)}`, {
 			workspaceSlug,
@@ -239,6 +247,6 @@ export default function SchoolSprintPanel({
 		return () => {
 			live = false;
 		};
-	}, [projectKey, sprintId, workspaceSlug]);
-	return flow ? <SchoolSprintView flow={flow} /> : null;
+	}, [school, sprintId, workspaceSlug]);
+	return school && flow ? <SchoolSprintView flow={flow} /> : null;
 }

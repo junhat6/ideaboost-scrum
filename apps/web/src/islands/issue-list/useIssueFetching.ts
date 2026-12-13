@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import { hasRememberedState, useRememberedState } from "../../lib/remembered-state";
 import { apiFetch } from "../../utils/api-client";
 import type { Issue } from "../board-utils";
 import { buildFilterQueryParams, type FilterQueryFilters } from "../IssueList-helpers";
@@ -50,21 +51,6 @@ export function useIssueFetching(
 	taskTypes: Array<{ id: string; key: string; name: string }>,
 	lookupsReady = true
 ) {
-	const [issues, setIssues] = useState<Issue[]>([]);
-	const [loading, setLoading] = useState(true);
-	const hasLoadedOnce = useRef(false);
-	// Guards against out-of-order responses when filters change rapidly: only the
-	// response from the most recently issued fetchIssues call is applied.
-	const fetchSeq = useRef(0);
-	const [error, setError] = useState<string | null>(null);
-	// Pagination (PROJ-201/303): list view loads 30 at a time and appends automatically
-	// as the user scrolls near the bottom (see useInfiniteScroll / ListSection).
-	const [nextCursor, setNextCursor] = useState<string | number | null>(null);
-	const [loadingMore, setLoadingMore] = useState(false);
-	// Real total matching the current filters (server-computed), not just how many
-	// have been loaded so far — PROJ-303: the header count must never look capped.
-	const [total, setTotal] = useState(0);
-
 	// Build the filter query params shared by the initial fetch and "Load more"
 	// (everything except limit/cursor, which the callers set). Keyed on the
 	// *serialized* params, not input identities: the filter arrays and lookup
@@ -72,6 +58,28 @@ export function useIssueFetching(
 	// query, and each identity change used to refire the issues fetch — 4
 	// byte-identical GETs per page load.
 	const filterQs = buildFilterQueryParams(filters, projects, taskTypes).toString();
+	// Laminar: the last result for this exact view and query, remembered across tabs
+	// (lib/remembered-state.ts). It is drawn at once on a return visit — no "Loading
+	// issues…" — and fetchIssues still runs and replaces it.
+	const memoKey = lookupsReady ? `issues:list:${view}:${filterQs}` : null;
+	const [issues, setIssues] = useRememberedState<Issue[]>(memoKey && `${memoKey}:items`, []);
+	const [loading, setLoading] = useState(() => !hasRememberedState(memoKey && `${memoKey}:items`));
+	const hasLoadedOnce = useRef(hasRememberedState(memoKey && `${memoKey}:items`));
+	// Guards against out-of-order responses when filters change rapidly: only the
+	// response from the most recently issued fetchIssues call is applied.
+	const fetchSeq = useRef(0);
+	const [error, setError] = useState<string | null>(null);
+	// Pagination (PROJ-201/303): list view loads 30 at a time and appends automatically
+	// as the user scrolls near the bottom (see useInfiniteScroll / ListSection).
+	const [nextCursor, setNextCursor] = useRememberedState<string | number | null>(
+		memoKey && `${memoKey}:cursor`,
+		null
+	);
+	const [loadingMore, setLoadingMore] = useState(false);
+	// Real total matching the current filters (server-computed), not just how many
+	// have been loaded so far — PROJ-303: the header count must never look capped.
+	const [total, setTotal] = useRememberedState(memoKey && `${memoKey}:total`, 0);
+
 	const buildFilterParams = useCallback(() => new URLSearchParams(filterQs), [filterQs]);
 
 	// List view paginates 30 at a time (PROJ-201). Board/backlog operate on the

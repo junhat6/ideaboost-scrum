@@ -1,13 +1,15 @@
 import { ArrowRightIcon, PlusIcon } from "@heroicons/react/24/outline";
 import type { ComponentChildren } from "preact";
-import { useCallback, useEffect, useState } from "preact/hooks";
+import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { ja, jax } from "../laminar/ja";
 import {
 	currentProject,
 	ensureProjectResolved,
 	projectReady,
+	settledProjectId,
 	projectError as storeProjectError,
 } from "../lib/project-context";
+import { hasRememberedState, useRememberedState } from "../lib/remembered-state";
 import { visibleGoal } from "../school/scrum/filters";
 import SchoolSprintList from "../school/scrum/SchoolSprintList";
 import SchoolSprintPanel, { SCHOOL_PROJECT_KEY } from "../school/scrum/SchoolSprintPanel";
@@ -267,18 +269,28 @@ function VelocityChart({ data, loading }: { data: SprintVelocity[]; loading: boo
 	);
 }
 
-function useSprintData(workspaceSlug: string | undefined) {
-	const [project, setProject] = useState<Project | null>(null);
-	const [projects, setProjects] = useState<Project[]>([]);
-	const [sprints, setSprints] = useState<Sprint[]>([]);
-	const [loading, setLoading] = useState(true);
-	const [fetchError, setFetchError] = useState<string | null>(null);
+function sprintMemoKey(isGlobal: boolean): string | null {
+	if (isGlobal) return "sprints:global";
+	const id = settledProjectId(readUrlProjectId());
+	return id ? `sprints:${id}` : null;
+}
 
+function useSprintData(workspaceSlug: string | undefined) {
 	// Global mode: no project hint in the URL (the All Projects context). The
 	// page shows every project's sprints and never resolves a fallback project —
 	// ensureProjectResolved (and its localStorage/first-project fallback) is
 	// skipped entirely here. Scoped mode below is unchanged.
 	const isGlobal = readUrlProjectId() === null;
+	// Laminar: remembered across tabs (lib/remembered-state.ts) — drawn at once on a
+	// return visit, then replaced by the fetch below.
+	const memo = sprintMemoKey(isGlobal);
+	const [project, setProject] = useRememberedState<Project | null>(memo && `${memo}:project`, null);
+	const [projects, setProjects] = useRememberedState<Project[]>(memo && `${memo}:projects`, []);
+	const [sprints, setSprints] = useRememberedState<Sprint[]>(memo && `${memo}:sprints`, []);
+	const [loading, setLoading] = useState(() => !hasRememberedState(memo && `${memo}:sprints`));
+	const shownRef = useRef(false);
+	shownRef.current = !loading;
+	const [fetchError, setFetchError] = useState<string | null>(null);
 
 	useEffect(() => {
 		if (!isGlobal) ensureProjectResolved(workspaceSlug);
@@ -289,7 +301,7 @@ function useSprintData(workspaceSlug: string | undefined) {
 
 	const fetchSprints = useCallback(
 		async (pid: string) => {
-			setLoading(true);
+			if (!shownRef.current) setLoading(true);
 			setFetchError(null);
 			try {
 				const [proj, sprintData] = await Promise.all([
@@ -313,7 +325,7 @@ function useSprintData(workspaceSlug: string | undefined) {
 	);
 
 	const fetchAllSprints = useCallback(async () => {
-		setLoading(true);
+		if (!shownRef.current) setLoading(true);
 		setFetchError(null);
 		try {
 			const [allProjects, sprintData] = await Promise.all([
@@ -364,7 +376,11 @@ function useSprintData(workspaceSlug: string | undefined) {
 }
 
 function useSprintVelocity(sprints: readonly Sprint[], workspaceSlug: string | undefined) {
-	const [velocityData, setVelocityData] = useState<SprintVelocity[]>([]);
+	const memo = sprintMemoKey(readUrlProjectId() === null);
+	const [velocityData, setVelocityData] = useRememberedState<SprintVelocity[]>(
+		memo && `${memo}:velocity`,
+		[]
+	);
 	const [velocityLoading, setVelocityLoading] = useState(false);
 
 	// Fetch issues for completed sprints to build velocity chart

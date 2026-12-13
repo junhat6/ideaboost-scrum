@@ -1,4 +1,4 @@
-import { CURRENT_SPRINT } from "../../school/scrum/current-sprint";
+import { CURRENT_SPRINT, currentSprintId } from "../../school/scrum/current-sprint";
 import type { FilterQueryFilters } from "../IssueList-helpers";
 import type { ViewMode } from "./types-view";
 import { useIssueFetching } from "./useIssueFetching";
@@ -23,14 +23,21 @@ export function useIssueListData(
 	const needsTaskTypes =
 		filters.hideEpics || filters.filterEpicId === "none" || !!filters.filterType;
 	// The school project's "current sprint" filter waits for the sprints to resolve it.
+	// Laminar: resolved here as soon as the sprints are known (remembered sprints make
+	// that the first render), so a return visit draws its remembered issues at once
+	// instead of waiting one effect for IssueList to write the id into the filter.
+	const resolvedFilters =
+		filters.filterSprintId === CURRENT_SPRINT && lookups.sprintsLoaded
+			? { ...filters, filterSprintId: currentSprintId(lookups.sprints) }
+			: filters;
 	const lookupsReady =
-		filters.filterSprintId !== CURRENT_SPRINT &&
+		resolvedFilters.filterSprintId !== CURRENT_SPRINT &&
 		(!filters.filterProject || lookups.projectsLoaded) &&
 		(!needsTaskTypes || lookups.taskTypesLoaded);
 	const fetching = useIssueFetching(
 		workspaceSlug,
 		view,
-		filters,
+		resolvedFilters,
 		lookups.projects,
 		lookups.taskTypes,
 		lookupsReady

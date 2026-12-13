@@ -155,7 +155,7 @@ const navItems: Array<{ href: string; label: string; icon: NavIcon; glossaryId?:
             <span class="brand-name">Projektor</span>
           </a>
         </div>
-        <AccountMenu client:load />
+        <AccountMenu client:load transition:persist="account-menu" />
       </header>
 
       <div class="drawer-overlay" aria-hidden="true"></div>
@@ -355,6 +355,13 @@ const navItems: Array<{ href: string; label: string; icon: NavIcon; glossaryId?:
     </script>
     <script>
       import { applyBrand, applyCachedBrand } from '../utils/brand';
+      // Laminar: on an in-app navigation, drop the build-time markup of the incoming
+      // page's islands (their "Loading…" state) so each island renders fresh instead of
+      // hydrating over it, and can draw straight from what it showed last time
+      // (lib/remembered-state.ts). Persisted islands (account menu, project tabs) are
+      // moved in live and left alone.
+      import { freshRenderIslands } from '../utils/fresh-islands';
+      document.addEventListener('astro:before-swap', (e) => freshRenderIslands(e.newDocument));
       document.addEventListener('astro:after-swap', applyCachedBrand);
       document.addEventListener('astro:page-load', () => applyBrand());
     </script>

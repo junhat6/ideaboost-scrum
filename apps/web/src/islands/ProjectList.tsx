@@ -1,6 +1,7 @@
 import { PlusIcon } from "@heroicons/react/24/outline";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { ja, jaf } from "../laminar/ja";
+import { hasRememberedState, useRememberedState } from "../lib/remembered-state";
 import { useAccessGate } from "../utils/access-gate";
 import { apiFetch } from "../utils/api-client";
 import { projectBadgeStyle } from "../utils/project-color";
@@ -296,13 +297,16 @@ function ProjectGrid({ projects }: { projects: Project[] }) {
 }
 
 export default function ProjectList({ workspaceSlug }: { workspaceSlug?: string }) {
-	const [projects, setProjects] = useState<Project[]>([]);
-	const [loading, setLoading] = useState(true);
-	const [error, setError] = useState<string | null>(null);
 	const [showArchived, setShowArchived] = useState(false);
+	// Laminar: remembered across pages (lib/remembered-state.ts) — drawn at once on a
+	// return visit; the fetch below still runs and replaces it.
+	const memoKey = `project-list:${workspaceSlug ?? ""}:${showArchived ? "all" : "live"}`;
+	const [projects, setProjects] = useRememberedState<Project[]>(memoKey, []);
+	const [loading, setLoading] = useState(() => !hasRememberedState(memoKey));
+	const [error, setError] = useState<string | null>(null);
 
 	useEffect(() => {
-		setLoading(true);
+		if (!hasRememberedState(memoKey)) setLoading(true);
 		setError(null);
 
 		const path = showArchived ? "/api/projects?includeArchived=true" : "/api/projects";

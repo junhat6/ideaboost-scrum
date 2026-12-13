@@ -100,6 +100,23 @@
 
 足しただけ: `apps/web/src/laminar/ja.ts`・`apps/web/src/laminar/ja.test.ts`・`apps/web/src/laminar/test-setup.ts`。
 
+## タブを移っても loading を出さない（上流のファイルを書き換えた所）
+
+上のタブ（Overview・Issues・Wiki・Sprints・Epics・Metrics・Feedback）とサイドバーの移動は Astro の ClientRouter の遷移で、そのたびに各 island が作り直され「Loading…」を出してから API を取り直していた。前に見せた物を島の外（モジュール）に保ち、戻ってきたら最初の描画でそれを出し、いつもの取り直しの答えで差し替える。上流と合わせるときに衝突したら、上流側を取ってから「何を」どおりに足し直す。
+
+| ファイル | 何を | なぜ |
+|---|---|---|
+| `apps/web/src/utils/api-client.ts` | 書き込み（GET 以外）が成功したら `forgetRememberedState()` と保った答えを捨てる。`/auth/me` は 5 分、`/api/workspaces/:slug` は 30 秒、前の答えを返す | 書いた直後の画面に古い物を出さない。名前と権限をタブ毎に取り直さない |
+| `apps/web/src/layouts/Base.astro` | `AccountMenu` に `transition:persist="account-menu"`。ブランドの `<script>` に `astro:before-swap` で `freshRenderIslands` を呼ぶ 2 行 | 右上のアイコンが毎回くるくるしない。入ってくるページの島のビルド時の「Loading…」を消し、島を作り直しで描かせる（hydrate のずれを出さない） |
+| `apps/web/src/pages/**/*.astro`（`<ProjectNav` がある 11 ページ） | `transition:persist="project-nav"` | タブの帯を作り直さない |
+| `apps/web/src/islands/ProjectNav.tsx` | 選んだタブを `astro:page-load` のたびに読み直す | 持ち越すようにしたので |
+| `apps/web/src/lib/project-context.ts` | `settledProjectId()` を足す | 保った物を、URL の示すプロジェクトの物だけにする |
+| `apps/web/src/islands/issue-list/useIssueLookups.ts`・`useIssueListData.ts`・`useIssueFetching.ts` | 一覧・プロジェクト・種類・状態・Sprint・Epic を `useRememberedState` に。SCRUM の「今の Sprint」を Sprint が分かった描画で解く | Issues に戻ったとき、最初の描画で一覧を出す |
+| `apps/web/src/islands/ProjectLanding.tsx`・`SprintManager.tsx`・`EpicList.tsx`・`MetricsDashboard.tsx`・`FeedbackInbox.tsx`・`WikiPage.tsx`・`MyIssues.tsx`・`ProjectList.tsx` | 取った物を `useRememberedState` に。見せている物があるときは取り直しで「Loading…」に戻さない | 同上（各タブとサイドバー） |
+| `bundle-budget.json` | 最初に読む JS の基準に `fresh-islands.js`（0.25 KiB）を足す | 新しいファイル。上流と合わせて衝突したら上流側を取ってからこの行を足し直す |
+
+学校の島（`SchoolOverview`・`SchoolSprintPanel`・`DailyScrum`）も同じ形にした。足しただけ: `apps/web/src/lib/remembered-state.ts`、`apps/web/src/utils/fresh-islands.ts`、それぞれの試験、`apps/web/src/laminar/tab-revisit.test.tsx`。
+
 ## 上流の workflow を fork で止めている所
 
 上流のリリース・配布・文書サイトの workflow は、fork では要らず、動くと失敗する（上流の環境や権限を前提にしている）。消さずに、job に `if: github.repository == 'TAJD/projektor'` を付けて動かなくしている。上流と合わせるときに衝突したら、上流側を取ってからこの条件を足し直す。

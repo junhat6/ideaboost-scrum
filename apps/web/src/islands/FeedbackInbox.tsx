@@ -1,12 +1,14 @@
 import { PlusIcon } from "@heroicons/react/24/outline";
-import { useCallback, useEffect, useState } from "preact/hooks";
+import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { ja, jaf } from "../laminar/ja";
 import {
 	currentProject,
 	ensureProjectResolved,
 	projectReady,
+	settledProjectId,
 	projectError as storeProjectError,
 } from "../lib/project-context";
+import { hasRememberedState, useRememberedState } from "../lib/remembered-state";
 import { apiFetch } from "../utils/api-client";
 import { fetchProjects, readUrlProjectId } from "../utils/resolve-project-id";
 import { useIsWorkspaceAdmin } from "../utils/workspace-role";
@@ -169,18 +171,34 @@ function workspaceSummaries(list: readonly WorkspaceSource[]): SourceSummary[] {
 	}));
 }
 
-function useSources(projectId: string, isGlobal: boolean, workspaceSlug?: string) {
-	const [sources, setSources] = useState<FeedbackSource[]>([]);
-	const [workspaceSources, setWorkspaceSources] = useState<WorkspaceSource[]>([]);
-	const [projects, setProjects] = useState<Array<{ id: string; name: string }>>([]);
-	const [summaries, setSummaries] = useState<SourceSummary[]>([]);
-	const [loading, setLoading] = useState(true);
+function useSources(
+	projectId: string,
+	isGlobal: boolean,
+	workspaceSlug?: string,
+	memo: string | null = null
+) {
+	// Laminar: remembered across tabs under `memo` (lib/remembered-state.ts) — drawn at
+	// once on a return visit; fetchAll still runs and replaces them.
+	const k = (part: string) => (memo ? `feedback:${memo}:${part}` : null);
+	const [sources, setSources] = useRememberedState<FeedbackSource[]>(k("sources"), []);
+	const [workspaceSources, setWorkspaceSources] = useRememberedState<WorkspaceSource[]>(
+		k("workspace-sources"),
+		[]
+	);
+	const [projects, setProjects] = useRememberedState<Array<{ id: string; name: string }>>(
+		k("projects"),
+		[]
+	);
+	const [summaries, setSummaries] = useRememberedState<SourceSummary[]>(k("summaries"), []);
+	const [loading, setLoading] = useState(() => !hasRememberedState(k("summaries")));
+	const shownRef = useRef(false);
+	shownRef.current = !loading;
 	const [error, setError] = useState<string | null>(null);
 
 	const fetchAll = useCallback(
 		async (opts?: Readonly<{ background?: boolean }>) => {
 			if (!isGlobal && !projectId) return;
-			if (!opts?.background) setLoading(true);
+			if (!opts?.background && !shownRef.current) setLoading(true);
 			setError(null);
 			try {
 				if (isGlobal) {
@@ -245,7 +263,14 @@ export default function FeedbackInbox({ workspaceSlug, projectId: projectIdProp 
 		setLoading,
 		error: fetchError,
 		fetchAll,
-	} = useSources(projectId, isGlobal, workspaceSlug);
+	} = useSources(
+		projectId,
+		isGlobal,
+		workspaceSlug,
+		isGlobal
+			? "*"
+			: (projectIdProp ?? (settledProjectId(readUrlProjectId()) === projectId ? projectId : null))
+	);
 	const error = resolveError ?? fetchError;
 	const [showCreate, setShowCreate] = useState(false);
 	const refreshCounts = useCallback(() => fetchAll({ background: true }), [fetchAll]);

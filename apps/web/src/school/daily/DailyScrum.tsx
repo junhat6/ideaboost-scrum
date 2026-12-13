@@ -3,6 +3,7 @@
 // each member's yesterday / today / blockers sit side by side so all three fit at 100%
 // on a PC. Keys: ↑ ← K PageUp back, ↓ → J PageDown on.
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useRememberedState } from "../../lib/remembered-state";
 import { ApiError, apiFetch } from "../../utils/api-client";
 import "./daily.css";
 import { cueAction } from "./cues";
@@ -70,7 +71,12 @@ function readDate(): string | undefined {
 }
 
 export default function DailyScrum({ workspaceSlug }: Props) {
-	const [view, setView] = useState<DailyView | null>(null);
+	// Laminar: the board as last fetched, drawn at once when coming back from another
+	// page (lib/remembered-state.ts); load() still runs and replaces it.
+	const [view, setView] = useRememberedState<DailyView | null>(
+		`daily:${workspaceSlug ?? ""}:${readDate() ?? "today"}`,
+		null
+	);
 	const [error, setError] = useState<string | null>(null);
 	const [phase, setPhase] = useState<string | null>(null);
 	const [startedAt, setStartedAt] = useState<number | null>(null);

@@ -7,8 +7,10 @@ import {
 	currentProject,
 	ensureProjectResolved,
 	projectReady,
+	settledProjectId,
 	projectError as storeProjectError,
 } from "../lib/project-context";
+import { hasRememberedState, useRememberedState } from "../lib/remembered-state";
 import { apiFetch } from "../utils/api-client";
 import { readUrlProjectId } from "../utils/resolve-project-id";
 import CodeHeatmap from "./charts/CodeHeatmap";
@@ -169,16 +171,21 @@ function formatDuration(seconds: number | null): string {
 }
 
 function useFlowMetrics(workspaceSlug: string | undefined, range: RangeState) {
-	const [metrics, setMetrics] = useState<FlowMetrics | null>(null);
-	const [loading, setLoading] = useState(true);
-	const [fetchError, setFetchError] = useState<string | null>(null);
-
 	// Global mode: no project hint in the URL (the All Projects context). The
 	// page aggregates flow metrics across every visible project and never
 	// resolves a fallback project — ensureProjectResolved (and its
 	// localStorage/first-project fallback) is skipped entirely here. Scoped
 	// mode below is unchanged.
 	const isGlobal = readUrlProjectId() === null;
+	// Laminar: the last metrics for this project and range, drawn at once on a return
+	// visit (lib/remembered-state.ts); the fetch below still runs and replaces them.
+	const scope = isGlobal ? "*" : settledProjectId(readUrlProjectId());
+	const memoKey = scope
+		? `metrics:${scope}:${range.since}:${range.until}:${range.granularity}`
+		: null;
+	const [metrics, setMetrics] = useRememberedState<FlowMetrics | null>(memoKey, null);
+	const [loading, setLoading] = useState(() => !hasRememberedState(memoKey));
+	const [fetchError, setFetchError] = useState<string | null>(null);
 
 	useEffect(() => {
 		if (!isGlobal) ensureProjectResolved(workspaceSlug);
@@ -920,13 +927,13 @@ export default function MetricsDashboard({ workspaceSlug }: Props) {
 
 			<RangeControls range={range} setRange={setRange} />
 
-			{loading && <p aria-live="polite">Loading metrics…</p>}
+			{loading && !metrics && <p aria-live="polite">Loading metrics…</p>}
 			{!loading && error && (
 				<p role="alert" class="text-danger-text">
 					{error}
 				</p>
 			)}
-			{!loading && !error && metrics && (
+			{(!loading || metrics) && !error && metrics && (
 				<>
 					<FlowBand metrics={metrics} />
 					<EfficiencyBand metrics={metrics} />

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { ja, jaf } from "../laminar/ja";
 import { formatIssueRef } from "../lib/issue-ref";
+import { hasRememberedState, useRememberedState } from "../lib/remembered-state";
 import { statusDisplayName } from "../lib/status";
 import { issueUrl } from "../utils/issue-url";
 import { fetchAllIssues } from "../utils/paginate";
@@ -169,11 +170,14 @@ function ProjectIssuesSection({ name, issues }: { name: string; issues: Issue[] 
 }
 
 export default function MyIssues({ workspaceSlug }: Props) {
-	const [issues, setIssues] = useState<Issue[]>([]);
-	const [loading, setLoading] = useState(true);
-	const [hasLoaded, setHasLoaded] = useState(false);
-	const [error, setError] = useState<string | null>(null);
 	const [includeDone, setIncludeDone] = useState(false);
+	// Laminar: remembered across pages (lib/remembered-state.ts) — drawn at once on a
+	// return visit; the fetch below still runs and replaces it.
+	const memoKey = `my-issues:${workspaceSlug ?? ""}:${includeDone ? "all" : "open"}`;
+	const [issues, setIssues] = useRememberedState<Issue[]>(memoKey, []);
+	const [loading, setLoading] = useState(true);
+	const [hasLoaded, setHasLoaded] = useState(() => hasRememberedState(memoKey));
+	const [error, setError] = useState<string | null>(null);
 
 	useEffect(() => {
 		let cancelled = false;

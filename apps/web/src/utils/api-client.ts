@@ -1,3 +1,5 @@
+import { forgetRememberedState } from "../lib/remembered-state";
+
 function buildHeaders(
 	workspaceSlug: string | undefined,
 	extra: Record<string, string> = {}
@@ -93,11 +95,32 @@ function clearReauthMarker(): void {
 // object — treat responses as immutable (no current caller mutates them in place).
 const inFlightGets = new Map<string, Promise<unknown>>();
 
+// Laminar: who you are and your workspace (role, members) were re-asked on every tab
+// move — each island that needs them mounts again. Keep a successful answer for a short
+// while instead: /auth/me for 5 minutes (it does not change within a session), the
+// workspace for 30 seconds (it carries the member list, which others can change). Any
+// successful write drops them along with everything else.
+const STABLE_GETS: ReadonlyArray<readonly [RegExp, number]> = [
+	[/^\/auth\/me$/, 5 * 60_000],
+	[/^\/api\/workspaces\/[^/?]+$/, 30_000],
+];
+const stableGets = new Map<string, { at: number; data: unknown }>();
+
+function stableTtl(path: string): number {
+	return STABLE_GETS.find(([re]) => re.test(path))?.[1] ?? 0;
+}
+
+function forgetAfterWrite(): void {
+	stableGets.clear();
+	forgetRememberedState();
+}
+
 /** Test-only: reset module state between tests (see the module-level state above). */
 export function __resetApiFetchStateForTests(): void {
 	reauthReloadInFlight = false;
 	reauthAttemptedAt = readReauthMarker();
 	inFlightGets.clear();
+	forgetAfterWrite();
 }
 
 type ApiFetchOpts = {
@@ -112,7 +135,18 @@ type ApiFetchOpts = {
 export async function apiFetch<T = unknown>(path: string, opts: ApiFetchOpts = {}): Promise<T> {
 	const method = opts.method ?? "GET";
 	const dedupeKey = dedupeKeyFor(path, method, opts);
-	if (dedupeKey === null) return apiFetchUncached<T>(path, opts, method);
+	if (dedupeKey === null) {
+		const result = apiFetchUncached<T>(path, opts, method);
+		// Laminar: after any successful write, no screen may draw from before it — drop
+		// what islands remembered from earlier tabs (lib/remembered-state.ts). This runs
+		// before the caller's own continuation, so the caller's follow-up state is kept.
+		if (method !== "GET") result.then(forgetAfterWrite, () => {});
+		return result;
+	}
+
+	const ttl = stableTtl(path);
+	const stable = ttl ? stableGets.get(dedupeKey) : undefined;
+	if (stable && Date.now() - stable.at < ttl) return Promise.resolve(stable.data as T);
 
 	let promise = inFlightGets.get(dedupeKey);
 	if (!promise) {
@@ -120,7 +154,10 @@ export async function apiFetch<T = unknown>(path: string, opts: ApiFetchOpts = {
 		promise = created;
 		inFlightGets.set(dedupeKey, created);
 		created.then(
-			() => clearInFlightEntry(dedupeKey, created),
+			(data) => {
+				clearInFlightEntry(dedupeKey, created);
+				if (ttl) stableGets.set(dedupeKey, { at: Date.now(), data });
+			},
 			() => clearInFlightEntry(dedupeKey, created)
 		);
 	}
