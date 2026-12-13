@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { jaf } from "../laminar/ja";
+import { ja, jaf } from "../laminar/ja";
 import { ApiError, apiFetch } from "../utils/api-client";
 
 interface LimitEntry {
@@ -96,7 +96,7 @@ function ResourceUsage({ resource }: { resource: ResourceLimitsResource }) {
 		return (
 			<p class="m-0 text-sm text-text-base">
 				<strong>{usage.keys.toLocaleString()}</strong> keys
-				{usage.truncated && " (more than 1,000 — count capped at one list call)"}
+				{usage.truncated && ja(" (more than 1,000 — count capped at one list call)")}
 			</p>
 		);
 	}
@@ -106,13 +106,13 @@ function ResourceUsage({ resource }: { resource: ResourceLimitsResource }) {
 			<p class="m-0 text-sm text-text-base">
 				<strong>{usage.objects.toLocaleString()}</strong> objects ·{" "}
 				<strong>{formatBytes(usage.totalBytes)}</strong> total
-				{usage.truncated && " (more than 1,000 — count capped at one list call)"}
+				{usage.truncated && ja(" (more than 1,000 — count capped at one list call)")}
 			</p>
 		);
 	}
 	return (
 		<p class="m-0 text-sm text-text-muted">
-			{resource.usageNote ?? "Usage is not visible from inside the app."}
+			{resource.usageNote ?? ja("Usage is not visible from inside the app.")}
 		</p>
 	);
 }
@@ -144,8 +144,9 @@ export default function ResourceLimits({ workspaceSlug }: { workspaceSlug?: stri
 	if (forbidden)
 		return (
 			<p class="text-text-muted">
-				Resource usage covers the whole deployment, so only its admins (the emails in ADMIN_EMAILS)
-				can see it.
+				{ja(
+					"Resource usage covers the whole deployment, so only its admins (the emails in ADMIN_EMAILS) can see it."
+				)}
 			</p>
 		);
 	if (error)
@@ -194,9 +195,10 @@ export default function ResourceLimits({ workspaceSlug }: { workspaceSlug?: stri
 				</section>
 			))}
 			<p class="text-xs text-text-muted">
-				Free-plan limits as of {data.limitsAsOf}. Usage measured at{" "}
-				{new Date(data.generatedAt * 1000).toLocaleString()} and refreshed every 6 hours; limits are
-				Cloudflare's published Free-plan numbers, not live quotas.
+				{jaf(
+					"Free-plan limits as of {asOf}. Usage measured at {at} and refreshed every 6 hours; limits are Cloudflare's published Free-plan numbers, not live quotas.",
+					{ asOf: data.limitsAsOf, at: new Date(data.generatedAt * 1000).toLocaleString() }
+				)}
 			</p>
 		</div>
 	);

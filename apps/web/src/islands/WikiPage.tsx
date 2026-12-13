@@ -802,7 +802,7 @@ function WikiFilterBar({
 					type="text"
 					value={filterTags}
 					onInput={(e) => onFilterTagsChange((e.target as HTMLInputElement).value)}
-					placeholder="Filter by tags (comma-separated)…"
+					placeholder={ja("Filter by tags (comma-separated)…")}
 					class="w-full px-3 py-[0.375rem] border border-border rounded text-sm bg-bg text-text-base box-border"
 					aria-label="Filter wiki pages by tags"
 				/>
@@ -987,7 +987,7 @@ function CreatePageForm({
 	return (
 		<div>
 			<h2 class="mb-6 text-2xl font-bold text-text-base">
-				{parentTitle ? `New child page under "${parentTitle}"` : "New page"}
+				{parentTitle ? jaf('New child page under "{title}"', { title: parentTitle }) : "New page"}
 			</h2>
 			{error && (
 				<p role="alert" class="text-danger-text mb-3">
@@ -1034,7 +1034,9 @@ function CreatePageForm({
 			<div class="mb-5">
 				{selectedTemplate ? (
 					<p class="text-sm text-text-muted">
-						Content will be seeded from the "{selectedTemplate.title}" template on create.
+						{jaf('Content will be seeded from the "{title}" template on create.', {
+							title: selectedTemplate.title,
+						})}
 					</p>
 				) : (
 					<>
@@ -1123,7 +1125,7 @@ function MovePageForm({
 }) {
 	return (
 		<div class="mb-4 p-3 border border-border rounded bg-surface">
-			<p class="m-0 mb-2 text-sm font-medium text-text-base">Move to a new parent page</p>
+			<p class="m-0 mb-2 text-sm font-medium text-text-base">{ja("Move to a new parent page")}</p>
 			{error && (
 				<p role="alert" class="text-danger-text mb-2 text-sm">
 					{error}
@@ -1420,11 +1422,14 @@ function DraftRestoreBanner({
 	return (
 		<div class={bannerClass}>
 			<span>
-				Restore unsaved draft from {new Date(updatedAt * 1000).toLocaleString()}?
+				{jaf("Restore unsaved draft from {when}?", {
+					when: new Date(updatedAt * 1000).toLocaleString(),
+				})}
 				{pageChangedSince && (
 					<span class="block text-text-muted text-[0.8rem]">
-						The page has been saved since this draft was started — saving it will ask before
-						overwriting.
+						{ja(
+							"The page has been saved since this draft was started — saving it will ask before overwriting."
+						)}
 					</span>
 				)}
 			</span>
@@ -1474,8 +1479,9 @@ function RevisionDiffView({ diff }: { diff: string }) {
 // the restore's PUT — both build their request off the revision the user started from,
 // so whichever lands second gets a 409 against a revision it created itself. Simplest
 // correct fix: disable Restore during editing rather than trying to reconcile the two.
-const RESTORE_DISABLED_WHILE_EDITING_REASON =
-	"Finish or cancel editing before restoring a previous revision";
+const RESTORE_DISABLED_WHILE_EDITING_REASON = ja(
+	"Finish or cancel editing before restoring a previous revision"
+);
 
 function RevisionRow({
 	revision,
@@ -1957,7 +1963,7 @@ function PageArticleMeta(
 								Overwrite with mine
 							</Button>
 							<span class="text-text-muted text-[0.8rem]">
-								or copy your text from the editor before reloading.
+								{ja("or copy your text from the editor before reloading.")}
 							</span>
 						</div>
 					)}
@@ -2119,7 +2125,7 @@ function WikiMainContent(
 		if (props.error.includes("404")) {
 			return (
 				<p role="alert" class="text-text-muted">
-					No wiki page found at "{props.slug}".
+					{jaf('No wiki page found at "{slug}".', { slug: props.slug })}
 				</p>
 			);
 		}

@@ -1,6 +1,7 @@
 import { XMarkIcon } from "@heroicons/react/24/outline";
 import type { Dispatch, StateUpdater } from "preact/hooks";
 import { useState } from "preact/hooks";
+import { ja } from "../../laminar/ja";
 import { apiFetch } from "../../utils/api-client";
 import { dateInputToUnix, unixToDateInput } from "../../utils/date-input";
 import type { Issue } from "../board-utils";
@@ -214,7 +215,7 @@ function SprintEditForm({
 							value={sprintEditGoal}
 							onInput={(e) => setSprintEditGoal((e.target as HTMLInputElement).value)}
 							maxLength={2000}
-							placeholder="What do you want to achieve this sprint?"
+							placeholder={ja("What do you want to achieve this sprint?")}
 							class={`w-full ${SPRINT_EDIT_INPUT_CLASS}`}
 						/>
 					</label>

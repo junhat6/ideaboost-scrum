@@ -8,5 +8,6 @@ vi.mock("./ja", async (importOriginal) => {
 		...real,
 		ja: (en: string | undefined) => en,
 		jaf: (en: string, vars: Readonly<Record<string, string | number>>) => real.fill(en, vars),
+		jax: <T>(en: string, parts: Readonly<Record<string, T>>) => real.split(en, parts),
 	};
 });

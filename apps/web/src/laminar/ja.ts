@@ -254,6 +254,119 @@ const JA: Record<string, string> = {
 	"Name is required.": "Name を入れてください。",
 	"Title is required.": "Title を入れてください。",
 	"Invalid share link.": "共有リンクが正しくない。",
+
+	// ── 設定・入力の補助・説明の文（部品を差し込む文は {name} を jax() で埋める） ──
+	"A quick reference for the terms used around Projektor — useful if you're new to this kind of team-planning tool.":
+		"Projektor で使う言葉の早見表。こうしたチームの計画の道具が初めてなら役に立つ。",
+	"A named body of work (e.g. “Website Redesign”). Every issue lives inside a project.":
+		"名前の付いた作業のまとまり（例:「Website Redesign」）。Issue はどれも Project の中にある。",
+	"A single piece of work — a bug to fix, a feature to build, a task to do. The basic unit everything else is organised around.":
+		"1 つの作業。直すバグ、作る機能、やるタスクなど。ほかのすべてはこれを単位にまとまる。",
+	"Where an issue is in its life: Backlog (not started) → Todo (ready to start) → In Progress (being worked on) → In Review (done, being checked) → Done.":
+		"Issue が今どこにいるか: Backlog（未着手）→ Todo（着手できる）→ In Progress（作業中）→ In Review（終わって確認中）→ Done。",
+	"A fixed time window (often 1–2 weeks) used to plan and track a batch of issues together.":
+		"Issue をまとめて計画し追うための決まった期間（多くは 1〜2 週間）。",
+	"How urgent an issue is: Urgent, High, Medium, Low, or None.":
+		"Issue の急ぎ具合: Urgent・High・Medium・Low・None。",
+	"Discussion and updates attached to an issue — including the completion report an agent or teammate leaves when their work is ready to check.":
+		"Issue に付く話し合いと更新。エージェントや仲間が作業を確認に出すときに残す完了報告も含む。",
+	"Someone creates an issue describing work to do.": "誰かが、やる作業を書いた Issue を作る。",
+	"Issues are triaged and moved out of the Backlog once they're ready to start.":
+		"Issue は仕分けされ、着手できるようになったら Backlog から出る。",
+	"Someone — or an AI agent — picks it up and works on it (In Progress).":
+		"誰か（または AI エージェント）が引き受けて作業する（In Progress）。",
+	"When the work's done, it moves to In Review for a check.":
+		"作業が終わると、確認のため In Review に移る。",
+	"Once accepted, it's marked Done.": "認められたら Done になる。",
+	"Any workspace member can connect their own agent — access is automatically scoped to your role and group grants.":
+		"workspace のメンバーは誰でも自分のエージェントをつなげる。使える範囲は役割と Group の許可で自動で決まる。",
+	"Applications you have authorized to reach this workspace on your behalf. Yours only — other members manage their own.":
+		"あなたの代わりにこの workspace へ入ることを許したアプリ。自分の分だけで、ほかのメンバーは各自で管理する。",
+	"Shared workspace tokens for agents and scripts that can't use the connector sign-in flow above.":
+		"上のコネクタのサインインを使えないエージェントやスクリプトのための、workspace 共有のトークン。",
+	"The Cloudflare resources this deployment uses, each with its Free-plan limit and the current usage where the app can measure it. Usage the Worker cannot see is labelled as such rather than guessed.":
+		"このデプロイが使う Cloudflare のリソースと、それぞれの Free プランの上限、アプリが測れる分の今の使用量。Worker から見えない使用量は推測せず、見えないと書く。",
+	"Groups grant members access to projects. A member with no groups sees nothing until an admin adds them to a group that grants a project.":
+		"Group はメンバーに Project を使う許可を与える。Group の無いメンバーは、admin が Project を許す Group に加えるまで何も見えない。",
+	"Set up in three steps": "3 つの手順でつなぐ",
+	'In Claude, go to Settings → Connectors and click "Add custom connector."':
+		"Claude で Settings → Connectors を開き、「Add custom connector」を押す。",
+	"Paste this server URL{loading}, leave request headers empty, and click Add.":
+		"下のサーバーの URL{loading}を貼り、request headers は空のまま Add を押す。",
+	"Sign in when prompted, then approve the consent screen.":
+		"求められたらサインインし、同意の画面で承認する。",
+	"What you can see and do is automatically scoped to your workspace role and group access — no token or admin step needed.":
+		"見られる物とできる事は、workspace の役割と Group の許可で自動で決まる。トークンも admin の手続きも要らない。",
+	"Signed-in members only.": "サインインしたメンバーだけ。",
+	"Connectors are personal credentials, so the shared read-only demo viewer has none to show.":
+		"コネクタは個人の資格情報なので、共有の読み取り専用のデモでは出す物がない。",
+	"No issue ID provided. Add {code} to the URL.":
+		"Issue の ID がない。URL に {code} を足してください。",
+	"This view is fed by {code} — it fills in once agents claim files while working issues on this project.":
+		"この表示は {code} から作る。エージェントがこのプロジェクトの Issue でファイルを claim すると埋まる。",
+	"What do you want to achieve this sprint?": "この Sprint で何をやり遂げたい？",
+	"Run this command in your terminal to connect Claude Code to this workspace.":
+		"このコマンドをターミナルで流すと、Claude Code がこの workspace につながる。",
+	"e.g. 90 (leave blank for no expiry)": "例: 90（空なら期限なし）",
+	"You’re not a member of any project group yet. Once a workspace admin adds you to a group, the projects, issues, and wiki pages you can access will appear here.":
+		"まだどの Project の Group にも入っていない。workspace の admin が Group に加えると、使える Project・Issue・Wiki のページがここに出る。",
+	" (more than 1,000 — count capped at one list call)":
+		"（1,000 より多い。一覧 1 回分で数えるのを止めた）",
+	"Usage is not visible from inside the app.": "使用量はアプリの中から見えない。",
+	"Free-plan limits as of {asOf}. Usage measured at {at} and refreshed every 6 hours; limits are Cloudflare's published Free-plan numbers, not live quotas.":
+		"Free プランの上限は {asOf} 時点。使用量は {at} に測り、6 時間ごとに更新する。上限は Cloudflare が公開する Free プランの数で、今の割り当てではない。",
+	"You manage which groups can access which projects.":
+		"どの Group がどの Project を使えるかを管理する。",
+	"Only owners and admins manage groups. Below are the groups that grant you access.":
+		"Group を管理するのは owner と admin だけ。下は、あなたに許可を与えている Group。",
+	"No grants — this group opens no projects.": "許可はない。この Group で開ける Project はない。",
+	"Click to edit description": "押すと説明を編集する",
+	"Click to edit title": "押すと題を編集する",
+	"Share link · Expires in 3 days": "共有リンク · 3 日で期限切れ",
+	'Not tracked — no task type keyed "bug" exists in this workspace':
+		"数えていない。この workspace に key が「bug」の task type が無い",
+	"Fault signals for the factory itself, for the selected window — a low background rate is normal; watch the trend, not any single nonzero tile":
+		"選んだ期間の、仕組みそのものの不具合の兆し。少しあるのは普通で、1 つの 0 でない数より流れを見る",
+	"Send feedback from your site": "サイトから Feedback を送る",
+	"Workspace owners and admins create and configure sources.":
+		"source を作って設定するのは workspace の owner と admin。",
+	"One per line, e.g. https://app.example.com. Browsers on other origins get no CORS header. Empty accepts any origin.":
+		"1 行に 1 つ（例: https://app.example.com）。ほかの origin のブラウザには CORS ヘッダーを返さない。空ならどの origin も受け付ける。",
+	"Active: accepting submissions.": "Active: 受け付けている。",
+	"Paused: submissions are rejected with 403 until you resume. The token is unchanged.":
+		"Paused: 再開するまで 403 で断る。トークンは変わらない。",
+	"Hidden (created before token hints; rotate to see one)":
+		"見えない（トークンのヒントより前に作った。替えると見える）",
+	"Sites whose browser code may post to this source (scheme and host, no path). Leave empty for server-side calls or to accept any origin.":
+		"ブラウザからこの source に送ってよいサイト（scheme と host。path は書かない）。サーバーから呼ぶときや、どの origin も受け付けるときは空のまま。",
+	"Restore unsaved draft from {when}?": "{when} の保存していない下書きを戻しますか？",
+	"The page has been saved since this draft was started — saving it will ask before overwriting.":
+		"この下書きの後にページが保存されている。保存するときは上書きの前に確かめる。",
+	"Finish or cancel editing before restoring a previous revision":
+		"前の revision に戻す前に、編集を終えるか取り消してください",
+	'New child page under "{title}"': "「{title}」の下に新しい子ページ",
+	"Move to a new parent page": "新しい親ページの下に移す",
+	"Filter by tags (comma-separated)…": "tag で絞り込む（カンマ区切り）…",
+	"{count} result for «{query}»": "«{query}» の結果 {count} 件",
+	"{count} results for «{query}»": "«{query}» の結果 {count} 件",
+	"No results for «{query}»": "«{query}» の結果はない",
+	"Resource usage covers the whole deployment, so only its admins (the emails in ADMIN_EMAILS) can see it.":
+		"使用量はデプロイ全体の物なので、見られるのはその admin（ADMIN_EMAILS のメールアドレス）だけ。",
+	'Send a rating, a comment or both. Thumbs ratings are -1 or 1; use ratingScale "five_star" for 1-5. The token can only submit feedback, so it is safe in browser code.':
+		'評価かコメント、または両方を送る。Thumbs の評価は -1 か 1。1〜5 なら ratingScale に "five_star" を使う。トークンは Feedback を送ることしかできないので、ブラウザのコードに置いても安全。',
+	"Sign in to collaborate": "サインインして一緒に使う",
+	"Shared view · Expires {date}": "共有の表示 · {date} に期限切れ",
+	'No wiki page found at "{slug}".': '"{slug}" の wiki ページはない。',
+	"{count} are currently active across projects.":
+		"Project をまたいで {count} が active になっている。",
+	"Copy this token now — you won't be able to see it again.":
+		"このトークンを今コピーしてください。二度と見られません。",
+	"Only workspace owners and admins can manage API tokens.":
+		"API トークンを管理できるのは workspace の owner と admin だけ。",
+	'Content will be seeded from the "{title}" template on create.':
+		"作るときに「{title}」の template から中身を入れる。",
+	"or copy your text from the editor before reloading.":
+		"か、読み直す前にエディタの文をコピーしてください。",
 };
 
 /** 上流の英語の文を日本語にする。辞書に無ければ英語のまま返す。 */
@@ -275,6 +388,22 @@ export function fill(template: string, vars: Readonly<Record<string, string | nu
  */
 export function jaf(en: string, vars: Readonly<Record<string, string | number>>): string {
 	return fill(JA[en] ?? en, vars);
+}
+
+/** 文の中の {name} を部品（<code> など）に置き換え、文字列と部品の並びにする。 */
+export function split<T>(template: string, parts: Readonly<Record<string, T>>): (string | T)[] {
+	return template
+		.split(/(\{\w+\})/)
+		.filter((piece) => piece !== "")
+		.map((piece) => {
+			const k = /^\{(\w+)\}$/.exec(piece)?.[1];
+			return k !== undefined && k in parts ? parts[k] : piece;
+		});
+}
+
+/** 部品を差し込む文。鍵は {name} の入った英語の文（例: "Add {code} to the URL."）。 */
+export function jax<T>(en: string, parts: Readonly<Record<string, T>>): (string | T)[] {
+	return split(JA[en] ?? en, parts);
 }
 
 /** 試験用: 辞書の鍵（上流の英語の文）の一覧。 */

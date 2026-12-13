@@ -1,3 +1,4 @@
+import { jaf } from "../../laminar/ja";
 import { formatIssueRef } from "../../lib/issue-ref";
 import { issueUrl } from "../../utils/issue-url";
 import type { SearchResult } from "./useIssueSearch";
@@ -105,7 +106,11 @@ export default function SearchResultsSection({
 	}
 	if (searchResults === null) return null;
 	if (searchResults.length === 0) {
-		return <p class="text-text-muted">No results for «{searchQuery.trim()}»</p>;
+		return (
+			<p class="text-text-muted">
+				{jaf("No results for «{query}»", { query: searchQuery.trim() })}
+			</p>
+		);
 	}
 	return (
 		<>

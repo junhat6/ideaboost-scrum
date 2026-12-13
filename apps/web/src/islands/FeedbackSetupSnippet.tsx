@@ -1,4 +1,5 @@
 import { useState } from "preact/hooks";
+import { ja } from "../laminar/ja";
 import { Button } from "./ui/Button";
 
 export const FEEDBACK_GUIDE_URL =
@@ -84,8 +85,9 @@ export default function FeedbackSetupSnippet({ token }: Readonly<{ token?: strin
 				)}
 			</div>
 			<p class="m-0 text-[0.75rem] text-text-muted">
-				Send a rating, a comment or both. Thumbs ratings are -1 or 1; use ratingScale "five_star"
-				for 1-5. The token can only submit feedback, so it is safe in browser code.{" "}
+				{ja(
+					'Send a rating, a comment or both. Thumbs ratings are -1 or 1; use ratingScale "five_star" for 1-5. The token can only submit feedback, so it is safe in browser code.'
+				)}{" "}
 				<a href={FEEDBACK_GUIDE_URL} target="_blank" rel="noopener noreferrer" class="underline">
 					Integration guide
 				</a>

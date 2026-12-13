@@ -1,4 +1,5 @@
 import { LockClosedIcon } from "@heroicons/react/24/outline";
+import { ja } from "../laminar/ja";
 // PROJ-315: shared empty-state shown when a non-admin caller has no project
 // access yet. Rendered by ProjectList, IssueList, and WikiPage in place of their
 // normal empty list so the surface reads as "waiting on an admin", not "empty".
@@ -19,8 +20,9 @@ export default function AccessPending() {
 			</div>
 			<h2 class="m-0 text-lg font-semibold text-text-base">Access pending</h2>
 			<p class="m-0 text-sm text-text-muted">
-				You’re not a member of any project group yet. Once a workspace admin adds you to a group,
-				the projects, issues, and wiki pages you can access will appear here.
+				{ja(
+					"You’re not a member of any project group yet. Once a workspace admin adds you to a group, the projects, issues, and wiki pages you can access will appear here."
+				)}
 			</p>
 		</div>
 	);

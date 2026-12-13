@@ -5,7 +5,7 @@ import {
 	LinkIcon,
 } from "@heroicons/react/24/outline";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { ja } from "../laminar/ja";
+import { ja, jaf } from "../laminar/ja";
 import { apiFetch } from "../utils/api-client";
 import { applyShareBrand, type WorkspaceBrandDto } from "../utils/brand";
 import { renderMd, renderMermaidDiagrams } from "../utils/markdown";
@@ -174,9 +174,9 @@ export default function ShareView() {
 		<div class="p-8">
 			{/* Banner */}
 			<div class="bg-surface border border-border rounded-md py-[0.625rem] px-4 mb-6 flex items-center justify-between flex-wrap gap-2 text-[0.8125rem] text-text-muted">
-				<span>Shared view · Expires {formatDate(issue.expires_at)}</span>
+				<span>{jaf("Shared view · Expires {date}", { date: formatDate(issue.expires_at) })}</span>
 				<a href="/" class="text-accent no-underline font-medium inline-flex items-center gap-1">
-					Sign in to collaborate <ArrowRightIcon className="h-4 w-4" aria-hidden="true" />
+					{ja("Sign in to collaborate")} <ArrowRightIcon className="h-4 w-4" aria-hidden="true" />
 				</a>
 			</div>
 

@@ -254,8 +254,8 @@ function NewTokenPanel({
 				Token created: <span class="font-mono text-[0.8rem] text-text-muted">{newToken.name}</span>
 			</p>
 			<p class="text-danger-text text-[0.8rem] my-1 flex items-center gap-1.5">
-				<ExclamationTriangleIcon className="h-4 w-4" aria-hidden="true" /> Copy this token now — you
-				won't be able to see it again.
+				<ExclamationTriangleIcon className="h-4 w-4" aria-hidden="true" />{" "}
+				{ja("Copy this token now — you won't be able to see it again.")}
 			</p>
 			<div class="flex items-center gap-2 my-2">
 				<code class={TOKEN_CODE_CLASS}>{newToken.token}</code>
@@ -274,7 +274,7 @@ function NewTokenPanel({
 						Copy command
 					</Button>
 					<p class="m-0 mt-[0.375rem] text-xs text-text-muted">
-						Run this command in your terminal to connect Claude Code to this workspace.
+						{ja("Run this command in your terminal to connect Claude Code to this workspace.")}
 					</p>
 				</div>
 			)}
@@ -370,7 +370,7 @@ function CreateTokenForm({
 					inputMode="numeric"
 					spellcheck={false}
 					autoComplete="off"
-					placeholder="e.g. 90 (leave blank for no expiry)"
+					placeholder={ja("e.g. 90 (leave blank for no expiry)")}
 					value={createExpiry}
 					onInput={(e) => setCreateExpiry((e.target as HTMLInputElement).value)}
 				/>
@@ -829,7 +829,8 @@ export default function TokenManager({ workspaceSlug: propWorkspaceSlug }: Props
 	if (forbidden) {
 		return (
 			<div class="p-4 bg-surface border border-border rounded-md text-text-muted">
-				<strong>Access denied.</strong> Only workspace owners and admins can manage API tokens.
+				<strong>Access denied.</strong>{" "}
+				{ja("Only workspace owners and admins can manage API tokens.")}
 			</div>
 		);
 	}

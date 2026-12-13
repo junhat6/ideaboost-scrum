@@ -148,9 +148,11 @@ function StatusControl({
 		<div class={SECTION}>
 			<h2 class={H2}>Status</h2>
 			<p class="m-0 text-[0.875rem] text-text-base">
-				{source.isActive
-					? "Active: accepting submissions."
-					: "Paused: submissions are rejected with 403 until you resume. The token is unchanged."}
+				{ja(
+					source.isActive
+						? "Active: accepting submissions."
+						: "Paused: submissions are rejected with 403 until you resume. The token is unchanged."
+				)}
 			</p>
 			<Button variant="outline" size="sm" class="w-fit" onClick={onToggle}>
 				{source.isActive ? "Pause source" : "Resume source"}
@@ -296,7 +298,7 @@ export default function FeedbackSourceSettings({
 			<div class={SECTION}>
 				<h2 class={H2}>Token</h2>
 				<code class="font-mono text-[0.85rem] w-fit">
-					{source.tokenPreview ?? "Hidden (created before token hints; rotate to see one)"}
+					{source.tokenPreview ?? ja("Hidden (created before token hints; rotate to see one)")}
 				</code>
 				<span class="text-[0.75rem] text-text-muted">Created {formatDate(source.createdAt)}</span>
 			</div>
@@ -306,7 +308,7 @@ export default function FeedbackSourceSettings({
 					<StatusControl source={source} onToggle={() => patch({ isActive: !source.isActive })} />
 
 					<div class={SECTION}>
-						<h2 class={H2}>Send feedback from your site</h2>
+						<h2 class={H2}>{ja("Send feedback from your site")}</h2>
 						{newToken && (
 							<p class="m-0 text-[0.8rem] text-danger-text">
 								{ja("New token below. Copy it now: it is shown only once.")}

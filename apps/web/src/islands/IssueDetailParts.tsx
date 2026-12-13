@@ -165,7 +165,7 @@ export function ShareButton({
 					class="absolute left-0 top-full mt-1 z-50 bg-bg border border-border rounded-md
 						shadow-elevation-sm p-3 w-72"
 				>
-					<p class="text-xs text-text-muted mb-2">Share link · Expires in 3 days</p>
+					<p class="text-xs text-text-muted mb-2">{ja("Share link · Expires in 3 days")}</p>
 					<div class="flex items-center gap-1">
 						<input
 							type="text"
@@ -398,7 +398,7 @@ export function TitleSection({
 				onKeyDown={(e) => {
 					if (e.key === "Enter") startEditTitle();
 				}}
-				title="Click to edit title"
+				title={ja("Click to edit title")}
 			>
 				{issue.title}
 			</h1>
