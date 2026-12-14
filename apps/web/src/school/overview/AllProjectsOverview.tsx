@@ -69,6 +69,9 @@ function SchoolSprint({ flow, snap }: { flow: SchoolFlow; snap: ReviewSnapshot }
 				>
 					Review
 				</a>
+				<a href="/backlog" class="text-sm text-accent no-underline hover:underline">
+					Backlog
+				</a>
 			</div>
 			<div class="grid gap-6 lg:grid-cols-[auto_minmax(0,1.4fr)_minmax(0,1fr)] items-start">
 				<div class="flex flex-col items-center gap-2">

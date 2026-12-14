@@ -70,6 +70,9 @@ const TABLES = [
 	// once a user with that email is a member of the workspace.
 	`CREATE TABLE IF NOT EXISTS school_people_emails (workspace_id TEXT NOT NULL, login TEXT NOT NULL, email TEXT NOT NULL, PRIMARY KEY (workspace_id, login))`,
 	`CREATE TABLE IF NOT EXISTS school_locks (workspace_id TEXT PRIMARY KEY, until INTEGER NOT NULL)`,
+	// Set when PBIs are put in order in Laminar (the rank op): from then on Laminar owns the order
+	// and the board's order op leaves it alone. Deleting the row gives the order back to the board.
+	`CREATE TABLE IF NOT EXISTS school_rank_owner (workspace_id TEXT PRIMARY KEY, at INTEGER NOT NULL)`,
 	// A PBI's shares of work (weights) now, and the first ones it was given (never overwritten).
 	`CREATE TABLE IF NOT EXISTS school_weights (issue_id TEXT PRIMARY KEY, workspace_id TEXT NOT NULL, weights TEXT NOT NULL, first TEXT, updated_at INTEGER NOT NULL)`,
 	// The plan (予定): milestones and bands on lanes, same shape as the board's plan.
@@ -512,7 +515,12 @@ export async function load(
 				item: string | null;
 			}>()
 	).results;
-	return { sprints, rows: rows.results, plan, prs, people, members, carried };
+	const laminarOrder =
+		(await ctx.db
+			.prepare("SELECT 1 AS own FROM school_rank_owner WHERE workspace_id = ?")
+			.bind(ctx.workspaceId)
+			.first<{ own: number }>()) !== null;
+	return { sprints, rows: rows.results, plan, prs, people, members, carried, laminarOrder };
 }
 
 export function snapshotOf(
@@ -676,7 +684,7 @@ type Action =
 			review: string | null;
 	  }
 	| { kind: "item"; index: number; key: string; create: boolean; fields: Set<string> }
-	| { kind: "rank"; index: number; keys: string[] }
+	| { kind: "rank"; index: number; keys: string[]; own?: boolean }
 	| { kind: "baseline"; index: number; sprint: number }
 	| {
 			kind: "days";
@@ -967,6 +975,7 @@ function simulate(ops: ScrumOp[], data: Awaited<ReturnType<typeof load>>, now: (
 	const actions: Action[] = [];
 	const results: (Omit<ScrumOpResult, "id"> & { key?: string })[] = [];
 	let fresh = 0;
+	let laminarOrder = data.laminarOrder;
 
 	const find = (index: number, op: { ref?: string; id?: number }) => {
 		if (op.ref !== undefined) return byRef.get(op.ref);
@@ -1162,6 +1171,11 @@ function simulate(ops: ScrumOp[], data: Awaited<ReturnType<typeof load>>, now: (
 			}
 			case "order": {
 				needSprint(index, op.sprint);
+				// Laminar owns the order once someone put PBIs in order here (the rank op).
+				if (laminarOrder) {
+					results.push({ op: "order", created: false, changed: [] });
+					break;
+				}
 				const keys = op.pbis.map((ref) => {
 					const key = byRef.get(ref);
 					const it = key ? items.get(key) : undefined;
@@ -1174,6 +1188,30 @@ function simulate(ops: ScrumOp[], data: Awaited<ReturnType<typeof load>>, now: (
 				});
 				actions.push({ kind: "rank", index, keys });
 				results.push({ op: "order", created: false, changed: ["order"] });
+				break;
+			}
+			case "rank": {
+				const keys = op.pbis.map((p) => {
+					const key = typeof p === "number" ? byNumber.get(p) : byRef.get(p);
+					const it = key ? items.get(key) : undefined;
+					if (!it || !key || it.kind !== "pbi")
+						throw ScrumError("pbi_not_found", 404, index, { pbi: p });
+					return key;
+				});
+				if (new Set(keys).size !== keys.length)
+					throw ScrumError("invalid_op", 400, index, { pbis: "each PBI once" });
+				// The slots these PBIs hold now (no rank = after every ranked PBI), in the new order.
+				const top = Math.max(0, ...[...items.values()].map((it) => it.rank ?? 0));
+				let extra = 0;
+				const slots = keys
+					.map((k) => (items.get(k) as SimItem).rank ?? top + ++extra)
+					.sort((a, b) => a - b);
+				keys.forEach((k, i) => {
+					(items.get(k) as SimItem).rank = slots[i];
+				});
+				laminarOrder = true;
+				actions.push({ kind: "rank", index, keys, own: true });
+				results.push({ op: "rank", created: false, changed: ["order"] });
 				break;
 			}
 			case "baseline": {
@@ -1463,6 +1501,13 @@ async function execute(
 			}
 		} else if (a.kind === "rank") {
 			for (const key of a.keys) await saveItem(plan.items.get(key) as SimItem);
+			if (a.own)
+				await ctx.db
+					.prepare(
+						"INSERT INTO school_rank_owner (workspace_id, at) VALUES (?, ?) ON CONFLICT(workspace_id) DO UPDATE SET at = excluded.at"
+					)
+					.bind(ctx.workspaceId, now())
+					.run();
 		} else if (a.kind === "history") {
 			// The board's seq keeps each event once; sending it again rewrites the same rows.
 			const stmts = a.rows.map((r) =>
