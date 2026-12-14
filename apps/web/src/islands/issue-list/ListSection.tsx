@@ -290,6 +290,12 @@ export default function ListSection({
 		return () => observer.disconnect();
 	}, [nextCursor, loadMore]);
 
+	// Laminar fork: the tree needs every row (a Task's PBI may be on a later page), so in tree
+	// mode the remaining pages load at once instead of on scroll.
+	useEffect(() => {
+		if (epics && nextCursor != null && !loadingMore) loadMore();
+	}, [epics, nextCursor, loadingMore, loadMore]);
+
 	// PROJ-862: render ONE layout (Tailwind's max-sm breakpoint), not both hidden by CSS.
 	const isMobile = useMediaQuery("(max-width: 639.98px)");
 

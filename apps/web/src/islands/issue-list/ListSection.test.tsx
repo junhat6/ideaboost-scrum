@@ -1,6 +1,6 @@
 // ListSection — project colour tints the issue ref with the issue's project colour.
 import { render, screen } from "@testing-library/preact";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Issue, TaskStatus } from "../board-utils";
 import ListSection from "./ListSection";
 import type { ProjectMeta } from "./types";
@@ -175,5 +175,39 @@ describe("ListSection — school tree (Laminar fork)", () => {
 		expect(rows[2]).toContain("架空を直す");
 		expect(screen.getByText("架空の取り組み").className).toContain("font-semibold");
 		expect(screen.getByText("架空を直す").closest("td")?.className).toContain("pl-8");
+	});
+});
+
+describe("ListSection — school tree loads every page (Laminar fork)", () => {
+	it("asks for the next page at once in tree mode, and not otherwise", () => {
+		vi.stubGlobal(
+			"IntersectionObserver",
+			class {
+				observe() {}
+				disconnect() {}
+			}
+		);
+		const loadMore = vi.fn();
+		const props = {
+			issues: [makeIssue({ id: "pb", type_key: "story" })],
+			projects: [],
+			statuses: STATUSES,
+			updatingId: null,
+			updatingPriorityId: null,
+			changeStatus: () => {},
+			changePriority: () => {},
+			sortBy: "number" as const,
+			sortDir: "asc" as const,
+			onSort: () => {},
+			nextCursor: "c1",
+			loadingMore: false,
+			loadMore,
+		};
+		const { unmount } = render(<ListSection {...props} />);
+		expect(loadMore).not.toHaveBeenCalled();
+		unmount();
+		render(<ListSection {...props} epics={[]} />);
+		expect(loadMore).toHaveBeenCalledTimes(1);
+		vi.unstubAllGlobals();
 	});
 });
