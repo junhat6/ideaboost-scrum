@@ -32,9 +32,11 @@ async function write(ops: unknown[], path = "/api/school/scrum") {
 	});
 	return { status: res.status, body: (await res.json()) as Record<string, Json> };
 }
+let owner = "";
 async function order() {
 	const res = await SELF.fetch("http://localhost/api/school/scrum", { headers });
 	const body = (await res.json()) as Json;
+	owner = body.order;
 	return body.pbis.map((p: Json) => p.ref);
 }
 
@@ -59,6 +61,7 @@ describe("rank: the backlog's order kept in Laminar", () => {
 		]);
 		expect(setup.body).toMatchObject({ ok: true });
 		expect(await order()).toEqual(["b1", "s1", "b2", "b3"]);
+		expect(owner).toBe("board");
 
 		const moved = await write([{ op: "rank", pbis: ["b3", "b1", "b2"] }]);
 		expect(moved.status).toBe(200);
@@ -91,6 +94,8 @@ describe("rank: the backlog's order kept in Laminar", () => {
 		expect(sync.status).toBe(200);
 		expect(sync.body.results[0]).toMatchObject({ op: "order", changed: [] });
 		expect(await order()).toEqual(["z", "x", "y"]);
+		// The sync reads this and stops sending the board's order.
+		expect(owner).toBe("laminar");
 	});
 
 	it("refuses a Task, an unknown PBI and the same PBI twice, writing nothing", async () => {

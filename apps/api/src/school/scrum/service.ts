@@ -183,6 +183,8 @@ export interface ScrumSnapshot {
 	plan: PlanEntry[];
 	/** GitHub logins in school_people: joined to a Laminar user, or waiting for one. No emails. */
 	people: { login: string; linked: boolean }[];
+	/** Who keeps the PBIs' order: the board (the order op) or Laminar (the rank op; order is then a no-op). */
+	order: "board" | "laminar";
 }
 
 export interface PrRef {
@@ -583,6 +585,7 @@ export function snapshotOf(
 		summary: [],
 		plan: data.plan,
 		people: data.people,
+		order: data.laminarOrder ? "laminar" : "board",
 	};
 	// Work carried out of a sprint (carry.ts) still belongs to that sprint's review, as it was
 	// when it moved, unless it has come back to that sprint since.
