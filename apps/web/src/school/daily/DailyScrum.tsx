@@ -922,7 +922,9 @@ export default function DailyScrum({ workspaceSlug }: Props) {
 								aria-current={d === view.date ? "date" : undefined}
 							>
 								<b>{md}</b>
-								{recorded && d !== view.today && <span class="sd-day-dot" aria-label="記録あり" />}
+								{recorded && d !== view.today && (
+									<span class="sd-day-dot" role="img" aria-label="記録あり" />
+								)}
 								<span>{d === view.today ? "今日" : week}</span>
 							</a>
 						</li>
