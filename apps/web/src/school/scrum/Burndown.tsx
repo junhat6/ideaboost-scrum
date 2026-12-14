@@ -19,6 +19,17 @@ const W0 = 900;
 const H0 = 280;
 const fmt = (n: number) => String(Math.round(n * 10) / 10);
 const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
+// The first point is day 0: the sprint's start (the morning of its first school day), not a day of
+// its own, so it is labelled 開始 and the dates on the axis are the sprint's school days.
+const label = (days: { date: string }[], i: number) => (i === 0 ? "開始" : md(days[i].date));
+
+/** The sprint's first school day: days[0] is day 0 (the start), its own days come after it. */
+export function firstSchoolDay(flow: {
+	sprint: { start: string | null };
+	days: { date: string }[];
+}) {
+	return flow.days[1]?.date ?? flow.sprint.start;
+}
 
 /** Polyline paths, broken where a day has no value (never drawn as 0). */
 function paths(values: (number | null)[], x: (i: number) => number, y: (v: number) => number) {
@@ -119,7 +130,7 @@ export function Burndown({
 						font-size={font}
 						fill="var(--color-text-muted)"
 					>
-						{md(d.date)}
+						{label(days, i)}
 					</text>
 				))}
 				{ideal && (
@@ -154,7 +165,7 @@ export function Burndown({
 								r={remaining ? 4 : 3}
 								fill={s.color}
 							>
-								<title>{`${md(days[i].date)} ${s.label} ${fmt(v)}h`}</title>
+								<title>{`${label(days, i)} ${s.label} ${fmt(v)}h`}</title>
 							</circle>
 						)
 					)
