@@ -277,7 +277,9 @@ export default function ListSection({
 	// at the bottom of the list scrolls into view, instead of requiring a manual click.
 	const sentinelRef = useRef<HTMLDivElement>(null);
 	useEffect(() => {
-		if (nextCursor == null) return;
+		// Laminar fork: in tree mode the pages load at once (below); two callers would fetch
+		// the same page twice before loadingMore turns true.
+		if (nextCursor == null || epics) return;
 		const node = sentinelRef.current;
 		if (!node) return;
 		const observer = new IntersectionObserver(
@@ -288,7 +290,7 @@ export default function ListSection({
 		);
 		observer.observe(node);
 		return () => observer.disconnect();
-	}, [nextCursor, loadMore]);
+	}, [nextCursor, loadMore, epics]);
 
 	// Laminar fork: the tree needs every row (a Task's PBI may be on a later page), so in tree
 	// mode the remaining pages load at once instead of on scroll.

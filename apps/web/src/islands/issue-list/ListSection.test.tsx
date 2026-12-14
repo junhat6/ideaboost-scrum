@@ -180,10 +180,13 @@ describe("ListSection — school tree (Laminar fork)", () => {
 
 describe("ListSection — school tree loads every page (Laminar fork)", () => {
 	it("asks for the next page at once in tree mode, and not otherwise", () => {
+		const observed = vi.fn();
 		vi.stubGlobal(
 			"IntersectionObserver",
 			class {
-				observe() {}
+				observe() {
+					observed();
+				}
 				disconnect() {}
 			}
 		);
@@ -206,8 +209,11 @@ describe("ListSection — school tree loads every page (Laminar fork)", () => {
 		const { unmount } = render(<ListSection {...props} />);
 		expect(loadMore).not.toHaveBeenCalled();
 		unmount();
+		expect(observed).toHaveBeenCalledTimes(1);
 		render(<ListSection {...props} epics={[]} />);
 		expect(loadMore).toHaveBeenCalledTimes(1);
+		// the scroll sentinel does not also ask for it (the same page twice)
+		expect(observed).toHaveBeenCalledTimes(1);
 		vi.unstubAllGlobals();
 	});
 });
