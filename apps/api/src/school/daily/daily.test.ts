@@ -1,5 +1,6 @@
 import { env, SELF } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
+import type { ServiceCtx } from "../../services/types";
 import {
 	authHeaders,
 	seedGroupGrant,
@@ -11,6 +12,7 @@ import {
 	seedWorkspace,
 } from "../../test/helpers";
 import { jstDate, jstStartUnix } from "./calendar";
+import { getDaily } from "./service";
 
 // Made-up people only: the fork is a public repository.
 type View = {
@@ -262,6 +264,47 @@ describe("school daily API", () => {
 		const view = (await (await call(member.token, "")).json()) as View;
 		expect(view.sprint).toBeNull();
 		expect(view.date).toBe(jstDate(Date.now()));
+	});
+
+	it("lists today and the three school days before it, marking the ones with a record", async () => {
+		// Mon 12/14; Thu 12/10 is a day off and 12/12・13 a weekend, so the three before are 12/11, 12/09, 12/08.
+		await call(owner.token, "/days", {
+			method: "PUT",
+			body: JSON.stringify({ days: [{ date: "2026-12-10", school: false, event: null }] }),
+		});
+		await call(member.token, `/entries/2026-12-09/${member.id}`, {
+			method: "PUT",
+			body: JSON.stringify({ rev: 0, fields: { today: "一覧画面を作る" } }),
+		});
+		await call(member.token, "/notes/2026-12-11/general", {
+			method: "PUT",
+			body: JSON.stringify({ rev: 0, body: "作り物の連絡" }),
+		});
+		await call(member.token, "/notes/2026-12-08/teacher", {
+			method: "PUT",
+			body: JSON.stringify({ rev: 0, body: "" }),
+		});
+		const ctx = {
+			db: env.DB,
+			workspaceId: wsId,
+			userId: owner.id,
+			role: "owner",
+		} as unknown as ServiceCtx;
+		const at = Date.parse("2026-12-14T03:00:00Z");
+		const v = await getDaily(ctx, {}, at);
+		expect(v.recent).toEqual([
+			{ date: "2026-12-14", recorded: false },
+			{ date: "2026-12-11", recorded: true },
+			{ date: "2026-12-09", recorded: true },
+			{ date: "2026-12-08", recorded: false },
+		]);
+		// Looking at a past day lists the same days (counted from today).
+		expect((await getDaily(ctx, { date: "2026-12-09" }, at)).recent.map((d) => d.date)).toEqual([
+			"2026-12-14",
+			"2026-12-11",
+			"2026-12-09",
+			"2026-12-08",
+		]);
 	});
 
 	it("saves the general and teacher notes", async () => {

@@ -163,6 +163,13 @@ describe("the relay's door", () => {
 		expect((await q.status({ id: "job-1" })).job?.state).toBe("done");
 	});
 
+	it("is handed to the app by the deployment's entry before ASSETS, so its body is not read first", async () => {
+		const { APP_PATH } = await import("../../../../../deploy/laminar/app-path");
+		expect(APP_PATH.test(RELAY_PATH)).toBe(true);
+		expect(APP_PATH.test("/relayx")).toBe(false);
+		expect(APP_PATH.test("/daily/")).toBe(false);
+	});
+
 	it("is mounted on the Worker and stays 404 until the secrets are set", async () => {
 		const res = await SELF.fetch(`http://localhost${RELAY_PATH}`, { method: "POST", body: "{}" });
 		expect(res.status).toBe(404);
