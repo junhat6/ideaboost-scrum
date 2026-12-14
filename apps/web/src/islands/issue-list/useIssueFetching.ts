@@ -156,6 +156,7 @@ export function useIssueFetching(
 
 	const loadMore = useCallback(async () => {
 		if (nextCursor == null || loadingMore) return;
+		const seq = fetchSeq.current;
 		setLoadingMore(true);
 		setError(null);
 		try {
@@ -169,7 +170,11 @@ export function useIssueFetching(
 			}>(`/api/issues?${qs.toString()}`, {
 				workspaceSlug,
 			});
-			setIssues((prev) => [...prev, ...data.items]);
+			// Laminar: a page asked for before the list was fetched again belongs to the old
+			// list, and a page that is already there must not be added twice (the school tree
+			// read the same page twice and counted 143 of 113).
+			if (seq !== fetchSeq.current) return;
+			setIssues((prev) => appendUnique(prev, data.items));
 			setNextCursor(data.nextCursor ?? null);
 			// PROJ-857: later pages return total: null — keep the first page's count.
 			setTotal((prev) => data.total ?? prev);
