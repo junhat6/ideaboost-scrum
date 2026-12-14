@@ -225,6 +225,26 @@ const PersonOp = z
 	);
 const UnpersonOp = z.object({ op: z.literal("unperson"), login: Login }).strict();
 
+/**
+ * How an item reads in Laminar (the school's way of writing, docs/SCHOOL-SCRUM.md「Issue の書き方」):
+ * the title and body to show, and the genre for a PBI the board left without one. Kept apart from
+ * the issue (school_styles) and applied by the morning sync, so the sync and its check compare
+ * against the styled text and never put the board's raw text back. `source` is the sync's digest
+ * of the board's title and body: when the board changes them, the sync writes the style again.
+ * The ref need not exist yet (a style can come before the item it is for).
+ */
+const StyleOp = z
+	.object({
+		op: z.literal("style"),
+		ref: Ref,
+		source: z.string().min(1).max(128),
+		title: Title,
+		body: Body,
+		genre: z.enum(GENRES).nullable().optional(),
+	})
+	.strict();
+const UnstyleOp = z.object({ op: z.literal("unstyle"), ref: Ref }).strict();
+
 export const ScrumOpSchema = z.discriminatedUnion("op", [
 	SprintOp,
 	PbiOp,
@@ -242,6 +262,8 @@ export const ScrumOpSchema = z.discriminatedUnion("op", [
 	UnpersonOp,
 	EpicsOp,
 	CarryOp,
+	StyleOp,
+	UnstyleOp,
 ]);
 export type ScrumOp = z.infer<typeof ScrumOpSchema>;
 
@@ -269,7 +291,7 @@ export const ScrumWriteSchema = z.object({
 		}),
 	ops: z.array(z.unknown()).min(1).max(200).meta({
 		description:
-			"Ops applied all-or-nothing: sprint, pbi, task, close, reopen, order, baseline, days, event, plan, unplan, pr, person, unperson (docs/SCHOOL-SCRUM.md)",
+			"Ops applied all-or-nothing: sprint, pbi, task, close, reopen, order, baseline, days, event, plan, unplan, pr, person, unperson, epics, carry, style, unstyle (docs/SCHOOL-SCRUM.md)",
 	}),
 	read: ScrumReadSchema.optional().meta({ description: "Also return the record after writing" }),
 });
@@ -298,6 +320,7 @@ export const ScrumHistorySchema = z.object({
 		.optional()
 		.meta({ description: "At most this many (default 2000)" }),
 });
+export const ScrumStylesSchema = z.object({});
 export const ScrumBaselineSchema = z.object({
 	sprint: z.coerce.number().int().min(1).max(999).meta({ description: "Sprint number" }),
 });

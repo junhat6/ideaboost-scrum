@@ -30,6 +30,8 @@ interface MainContentProps {
 	/** Switch to the Backlog view (the board links to it for issues it doesn't show). */
 	onShowBacklog?: () => void;
 	onShowDone?: () => void;
+	/** Laminar fork: the school project's Epics, for the list as Epic → PBI → Task. */
+	epics?: Issue[];
 }
 
 export default function MainContent({
@@ -53,6 +55,7 @@ export default function MainContent({
 	loadMore,
 	onShowBacklog,
 	onShowDone,
+	epics,
 }: MainContentProps) {
 	if (isSearchActive) {
 		return (
@@ -106,6 +109,7 @@ export default function MainContent({
 			nextCursor={nextCursor}
 			loadingMore={loadingMore}
 			loadMore={loadMore}
+			epics={epics}
 		/>
 	);
 }

@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from "preact/hooks";
 import { jaf, jax } from "../laminar/ja";
 import { formatIssueRef } from "../lib/issue-ref";
 import { currentProject } from "../lib/project-context";
+import { isSchoolIssue, SchoolTrail, StoryLead } from "../school/issues/SchoolIssueParts";
+import { bodyAfterStory } from "../school/issues/story";
 import { ApiError, apiFetch } from "../utils/api-client";
 import { claimPrefetchedIssue } from "../utils/issue-prefetch";
 import { issueUrl } from "../utils/issue-url";
@@ -232,6 +234,10 @@ function useIssueAttachments(issueId: string, workspaceSlug: string | undefined)
 	return { attachments, fetchAttachments };
 }
 
+/** Laminar fork: a school PBI lists its Tasks the way an epic lists its children. */
+export const hasChildList = (issue: IssueData) =>
+	issue.type_key === "epic" || (isSchoolIssue(issue) && issue.type_key === "story");
+
 function useEpicRelations(issue: IssueData | null, workspaceSlug: string | undefined) {
 	const [parentEpic, setParentEpic] = useState<IssueData | null>(null);
 	const [childIssues, setChildIssues] = useState<IssueData[]>([]);
@@ -275,8 +281,8 @@ function useEpicRelations(issue: IssueData | null, workspaceSlug: string | undef
 			setParentEpic(null);
 		}
 
-		// Fetch child issues if this issue is an epic
-		if (issue.type_key === "epic") {
+		// Fetch child issues if this issue is an epic (Laminar: or a school PBI, whose children are its Tasks)
+		if (hasChildList(issue)) {
 			const qs = new URLSearchParams({ parentId: issue.id });
 			if (workspaceSlug) qs.set("workspace", workspaceSlug);
 			fetchAllIssues<IssueData>(qs, workspaceSlug)
@@ -716,15 +722,19 @@ function IssueDetailView(
 							{issue.type_name}
 						</span>
 					)}
-					<ParentBadge parentEpic={props.parentEpic} />
+					{!isSchoolIssue(issue) && <ParentBadge parentEpic={props.parentEpic} />}
 				</div>
 
+				{isSchoolIssue(issue) && (
+					<SchoolTrail issue={issue} parent={props.parentEpic} workspaceSlug={workspaceSlug} />
+				)}
 				<TitleSection
 					issue={issue}
 					issueId={issueId}
 					workspaceSlug={workspaceSlug}
 					fetchIssue={props.fetchIssue}
 				/>
+				<StoryLead issue={issue} />
 			</header>
 
 			{/* Two-column body */}
@@ -763,9 +773,18 @@ function IssueDetailView(
 						issueId={issueId}
 						workspaceSlug={workspaceSlug}
 						fetchIssue={props.fetchIssue}
+						shownBody={
+							isSchoolIssue(issue) && issue.type_key === "story"
+								? bodyAfterStory(issue.body)
+								: undefined
+						}
 					/>
 
-					<ChildIssuesSection issue={issue} childIssues={props.childIssues} />
+					<ChildIssuesSection
+						issue={issue}
+						childIssues={props.childIssues}
+						listed={hasChildList(issue)}
+					/>
 
 					<RelationsSection
 						issueId={issueId}

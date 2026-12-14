@@ -6235,7 +6235,7 @@
 					"school"
 				],
 				"summary": "Write the school scrum record all-or-nothing",
-				"description": "Write the school scrum record all-or-nothing. ops: sprint {number,title?,start?,review?,goal?}, pbi {ref|id, sprint?, title?, body?, points?, status?, assignees?, genre?, size?, weights?, revision?}, task {ref|id, pbi, sprint?, title?, body?, estimate?, status?, assignees?, revision?}, close {ref|id, reason?}, reopen {ref|id}, order {sprint, pbis:[ref]}, baseline {sprint}, days {days:[{date, school, event?}]} (the school calendar), event {seq, at(ms), actor?, ref, sprint?, field, old?, new?} (one event of the board's history; same seq stored once), plan {ref, lane, title, date | start+end}, unplan {ref}, pr {repo, number, state: open|merged|closed, title?, refs:[ref]} (a GitHub PR and the PBIs/Tasks it is for; same repo+number replaces its links). person {login, email | userId} (GitHub login → Laminar user; an email waits until that person signs in; reads show only login and linked), unperson {login}, epics {} (puts each PBI that has a genre and no parent under its genre's Epic, making the missing Epics). A genre is an Epic of the project (title = the genre); pbi.genre moves the PBI under it. carry {} (once a sprint's review day is over and a later sprint has started, its unfinished PBIs and Tasks move to the current sprint; the hourly cron does it too). pbi.weights: up to 6 {login, share} adding up to 100 (null clears); the values at sprint start are kept by baseline (taken automatically after the first day if not sent) and never replaced. An item with an unknown ref is created; a known ref is updated and `changed` lists what moved. status is one of 未整理・壁打ち中・着手可能・作業中・レビュー中・完了・見送り. Use a new requestId per write: the same body again returns alreadyProcessed, another body is request_id_reused. On result_unknown read the record before deciding to resend",
+				"description": "Write the school scrum record all-or-nothing. ops: sprint {number,title?,start?,review?,goal?}, pbi {ref|id, sprint?, title?, body?, points?, status?, assignees?, genre?, size?, weights?, revision?}, task {ref|id, pbi, sprint?, title?, body?, estimate?, status?, assignees?, revision?}, close {ref|id, reason?}, reopen {ref|id}, order {sprint, pbis:[ref]}, baseline {sprint}, days {days:[{date, school, event?}]} (the school calendar), event {seq, at(ms), actor?, ref, sprint?, field, old?, new?} (one event of the board's history; same seq stored once), plan {ref, lane, title, date | start+end}, unplan {ref}, pr {repo, number, state: open|merged|closed, title?, refs:[ref]} (a GitHub PR and the PBIs/Tasks it is for; same repo+number replaces its links). person {login, email | userId} (GitHub login → Laminar user; an email waits until that person signs in; reads show only login and linked), unperson {login}, epics {} (puts each PBI that has a genre and no parent under its genre's Epic, making the missing Epics). A genre is an Epic of the project (title = the genre); pbi.genre moves the PBI under it. style {ref, source, title, body, genre?} (how the item reads in Laminar: the morning sync shows this title and body instead of the board's; source is its digest of the board's text), unstyle {ref}. carry {} (once a sprint's review day is over and a later sprint has started, its unfinished PBIs and Tasks move to the current sprint; the hourly cron does it too). pbi.weights: up to 6 {login, share} adding up to 100 (null clears); the values at sprint start are kept by baseline (taken automatically after the first day if not sent) and never replaced. An item with an unknown ref is created; a known ref is updated and `changed` lists what moved. status is one of 未整理・壁打ち中・着手可能・作業中・レビュー中・完了・見送り. Use a new requestId per write: the same body again returns alreadyProcessed, another body is request_id_reused. On result_unknown read the record before deciding to resend",
 				"parameters": [
 					{
 						"$ref": "#/components/parameters/WorkspaceSlug"
@@ -6258,7 +6258,7 @@
 										"maxItems": 200,
 										"type": "array",
 										"items": {},
-										"description": "Ops applied all-or-nothing: sprint, pbi, task, close, reopen, order, baseline, days, event, plan, unplan, pr, person, unperson (docs/SCHOOL-SCRUM.md)"
+										"description": "Ops applied all-or-nothing: sprint, pbi, task, close, reopen, order, baseline, days, event, plan, unplan, pr, person, unperson, epics, carry, style, unstyle (docs/SCHOOL-SCRUM.md)"
 									},
 									"read": {
 										"description": "Also return the record after writing",
@@ -6705,6 +6705,57 @@
 				},
 				"x-tier": "write",
 				"x-min-role": "member",
+				"x-keywords": [
+					"scrum",
+					"sprint",
+					"pbi",
+					"task",
+					"school",
+					"bot",
+					"burndown",
+					"velocity"
+				]
+			}
+		},
+		"/api/school/scrum/styles": {
+			"get": {
+				"operationId": "get_scrum_styles",
+				"tags": [
+					"school"
+				],
+				"summary": "How each PBI and Task reads in Laminar (written by the style op, applied by the morning sync)",
+				"description": "How each PBI and Task reads in Laminar (written by the style op, applied by the morning sync): ref, the title and body to show, the genre for a PBI the board left without one, and source (the sync's digest of the board's title and body they were written from)",
+				"parameters": [
+					{
+						"$ref": "#/components/parameters/WorkspaceSlug"
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OK",
+						"content": {
+							"application/json": {
+								"schema": {}
+							}
+						}
+					},
+					"400": {
+						"$ref": "#/components/responses/Error"
+					},
+					"401": {
+						"$ref": "#/components/responses/Error"
+					},
+					"403": {
+						"$ref": "#/components/responses/Error"
+					},
+					"404": {
+						"$ref": "#/components/responses/Error"
+					},
+					"409": {
+						"$ref": "#/components/responses/Error"
+					}
+				},
+				"x-tier": "read",
 				"x-keywords": [
 					"scrum",
 					"sprint",
