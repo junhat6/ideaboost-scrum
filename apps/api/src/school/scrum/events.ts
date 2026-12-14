@@ -9,6 +9,9 @@
 // triggers exist; issues older than that get one backfilled set of rows (source 'seed').
 // The board's own history (ideaboost-whiteboard events) is loaded into the same table with
 // source 'board' by the `events` op; `key` keeps each of those once.
+// A history put right by hand (from the PRs that finished the work) keeps the old rows with
+// source 'replaced' and adds its own: the replay skips 'replaced', and the board's events
+// sent again keep their source, so the morning sync does not bring them back.
 //
 // Fork-only: the triggers sit on upstream tables but only write to school_events, and are
 // (re)created lazily, so an upstream migration that rebuilds `issues` just has them
@@ -130,7 +133,7 @@ export interface SchoolEvent {
 export async function readEvents(db: D1Database, workspaceId: string, until: number) {
 	const rows = await db
 		.prepare(
-			"SELECT issue_id, at, field, value FROM school_events WHERE workspace_id = ? AND at <= ? ORDER BY at, seq"
+			"SELECT issue_id, at, field, value FROM school_events WHERE workspace_id = ? AND at <= ? AND source != 'replaced' ORDER BY at, seq"
 		)
 		.bind(workspaceId, until)
 		.all<SchoolEvent>();

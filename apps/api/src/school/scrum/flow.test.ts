@@ -445,6 +445,42 @@ describe("the board's history (event op)", () => {
 		});
 		// Day 2: one done, one dropped: dropped hours are reported apart, not as finished.
 		expect(day2).toMatchObject({ totalHours: 4, remainingHours: 0, deferredHours: 2, tasks: 2 });
+
+		// A history put right by hand: the old rows of github:2 become 'replaced' and the fixed
+		// ones, an hour before the board's, give it 6 hours (the board's say 4) and close it on day 1. Sending the board's
+		// history again does not bring the replaced rows back into the replay.
+		const id = (
+			await env.DB.prepare(
+				`SELECT v.issue_id AS id FROM custom_field_values v JOIN custom_field_definitions d ON d.id = v.field_id
+				 WHERE d.key = 'ideaboost_ref' AND v.value = 'github:2'`
+			).first<{ id: string }>()
+		)?.id;
+		const rows = await env.DB.prepare(
+			"SELECT field, value FROM school_events WHERE issue_id = ? AND field IN ('kind','sprint','parent') ORDER BY seq"
+		)
+			.bind(id)
+			.all<{ field: string; value: string | null }>();
+		await env.DB.prepare("UPDATE school_events SET source = 'replaced' WHERE issue_id = ?")
+			.bind(id)
+			.run();
+		const at = Math.floor(noon(start) / 1000) - 3600;
+		const fixed = [
+			...rows.results.map((r) => [at, r.field, r.value]),
+			[at, "estimate", "6"],
+			[at, "status", "todo"],
+			[at, "exists", "1"],
+			[Math.floor(noon(addDays(start, 1)) / 1000), "status", "done"],
+		];
+		for (const [t, field, value] of fixed)
+			await env.DB.prepare(
+				"INSERT INTO school_events (workspace_id, issue_id, at, field, value, source) VALUES (?, ?, ?, ?, ?, 'fix')"
+			)
+				.bind(workspaceId, id, t, field, value)
+				.run();
+		expect((await write({ requestId: rid(), ops: history })).status).toBe(200);
+		const again = (await get("/bot/scrum/flow?sprint=6")).body.points;
+		expect(again[0]).toMatchObject({ totalHours: 8, remainingHours: 8, tasks: 2 });
+		expect(again[1]).toMatchObject({ totalHours: 6, remainingHours: 0, deferredHours: 2 });
 	});
 });
 
