@@ -13,6 +13,7 @@ import { serviceErrToResponse } from "../../http/error-adapter";
 import { authMiddleware } from "../../middleware/auth";
 import { workspaceMiddleware } from "../../middleware/workspace";
 import { ctxFromHono } from "../../services/types";
+import { schoolAccessMiddleware } from "../access";
 import { REVIEW_BASE, schoolReviewRouter } from "../review/routes";
 import { type AiEnv, aiConfigured, runAi } from "./ai";
 import { type DeviceEnv, MIC_USER, micFromRequest } from "./device";
@@ -85,7 +86,7 @@ schoolDailyRouter.use("/avatars/*", queryWorkspace);
 // A WebSocket can't send X-Workspace-Slug either.
 schoolDailyRouter.use("/voice", queryWorkspace);
 schoolDailyRouter.use("/live", queryWorkspace);
-schoolDailyRouter.use("*", authMiddleware, workspaceMiddleware);
+schoolDailyRouter.use("*", authMiddleware, workspaceMiddleware, schoolAccessMiddleware);
 
 schoolDailyRouter.get(
 	"/",

@@ -19,6 +19,7 @@ ideaboost-whiteboard の `/bot/scrum` と同じ形の口。`POST /bot/scrum`（=
 - 同じ requestId と同じ本文は `alreadyProcessed`、別の本文は `request_id_reused`。`revision` が古ければ `conflict`。途中で基盤の失敗が起きたら `result_unknown`（自動で送り直さず、読み直して判断する）。
 - ワークスペースごとに 1 本ずつ書く（30 秒で外れるロック、重なれば `busy`）。
 - revision は issue の `updated_at`（秒）なので、同じ秒の 2 回目の変更は競合として見えない。
+- 見える範囲：学校の口（`/api/school/scrum`・`/bot/scrum`・`/api/school/daily`・`/api/school/review`、MCP の同じ操作）は SCRUM プロジェクトの権限に従う（`apps/api/src/school/access.ts`）。付与の無い人は 404、viewer の付与は読むだけ（書くと 403）、member 以上は読み書き。owner・admin は今までどおり（bot の鍵はオーナーの物）。教室のマイク（`/api/daily/*`）・管理簿の中継・cron は鍵で通る別の入口で、ここを通らない。SCRUM プロジェクトがまだ無いワークスペースではワークスペースの確かめだけ。
 
 ## PBI の並び（order と rank）
 - `GET` の `pbis` は `school_items.rank` の順（無ければ番号の順で後ろ）。

@@ -8,11 +8,12 @@ import { serviceErrToResponse } from "../../http/error-adapter";
 import { authMiddleware } from "../../middleware/auth";
 import { workspaceMiddleware } from "../../middleware/workspace";
 import { ctxFromHono } from "../../services/types";
+import { schoolAccessMiddleware } from "../access";
 import { readNotes, writeNotes } from "./notes";
 
 export const REVIEW_BASE = "/api/school/review";
 export const schoolReviewRouter = new HonoApp<HonoEnv>().basePath(REVIEW_BASE);
-schoolReviewRouter.use("*", authMiddleware, workspaceMiddleware);
+schoolReviewRouter.use("*", authMiddleware, workspaceMiddleware, schoolAccessMiddleware);
 
 const handle = (fn: (c: Context<HonoEnv>) => Promise<Response>) => async (c: Context<HonoEnv>) => {
 	try {
