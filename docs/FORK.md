@@ -51,14 +51,20 @@
 | `apps/web/src/pages/projects/view.astro` | `SchoolOverview` の import と `<SchoolOverview client:load … />` の 1 行 | 学校のプロジェクトを開いて最初に今・予定・ひとを見せる（他のプロジェクトでは何も出さない） |
 | `apps/web/src/layouts/Base.astro` | サイドバーの `Daily` の 1 行、アイコンの型に `'daily'`、マイクのアイコンの SVG | サイドバーにデイリーの入口を 1 つ足す |
 | `bundle-budget.json` | 最初に読む JS・CSS の基準に `DailyScrum.js` と `daily.css` を足す | 上流の CI の容量検査は、基準に無いファイルを失敗にする。上流と合わせるときに衝突したら、上流側を取ってからこの行を足し直す |
+| `apps/web/src/islands/ProjectNav.tsx` | `LIST_PATHS` に `/overview`、All Projects の Overview タブと見出しの行き先を `/` から `/overview` に（`ALL_PROJECTS_OVERVIEW`）、`/overview` で Overview タブを選んだ形にする | All Projects で Overview を開くと、プロジェクト一覧（選ぶ画面）ではなく、見える全プロジェクトの合算を見せる |
+| `apps/web/src/layouts/Base.astro` | サイドバーの `All Projects` の行き先を `/issues` から `/overview` に | 同上（All Projects の入口を合算の Overview にする） |
+| `bundle-budget.json` | 最初に読む JS の基準に `Ring.js`・`AllProjectsOverview.js`・`ProjectFlowCharts.js` を足す | 新しいファイル（`ProjectFlowCharts` は `/overview` が最初に読むので別の塊になった）。上流と合わせて衝突したら上流側を取ってからこの行を足し直す |
+| `apps/web/src/islands/ProjectFlowCharts.tsx` | `projectId` に `null` を許し、`null` なら `GET /api/flow-metrics`（見える全プロジェクト）を読む | 合算の Overview の Throughput・Cumulative flow |
 
-上流に無いファイル（足しただけ）: `apps/api/src/school/**`、`apps/web/src/school/**`、`apps/web/src/pages/daily.astro`、`apps/web/src/pages/review.astro`、`packages/db/migrations/0085_school_daily.sql`、`deploy/laminar/**`、この文書。
+上流に無いファイル（足しただけ）: `apps/api/src/school/**`、`apps/web/src/school/**`、`apps/web/src/pages/daily.astro`、`apps/web/src/pages/review.astro`、`apps/web/src/pages/overview.astro`、`packages/db/migrations/0085_school_daily.sql`、`deploy/laminar/**`、この文書。
 
 デイリーを今のボードから切り替える手順（教室のマイク・管理簿の中継）は [SCHOOL-DAILY.md](SCHOOL-DAILY.md)。
 
 ## 学校の画面の置き場所
 
-- レビュー用まとめ: `apps/web/src/school/review/`（画面は `/review?sprint=<番号>`、Sprint の画面の学校の欄の「レビュー用」から開く）。PBI・SP・ベロシティ・バーンダウン（`school/scrum/Burndown.tsx`）・デモゴール（PBI 本文の見出しから）・残ったタスク・反省・スライド用のコピー。反省は `apps/api/src/school/review/`（表 `school_review_notes`、`GET /api/school/review/notes?sprint=N`、`POST /api/school/review/notes {ops:[{op:"note", sprint, field, text, revision?}]}`。field は `good`・`change`・`reason:<Task の ref>`）。
+- レビュー用の画面: `apps/web/src/school/review/`（`/review` は今日の Sprint、`/review?sprint=<番号>` はその回。Sprint の画面の学校の欄の「レビュー用」、All Projects の Overview の「Review」から開く）。最初の 1 画面にスライドの始めと同じ物を、押さずに出す: 達成率の円（`Ring.tsx`。完了 SP ÷ 予定 SP、見送りは予定にも完了にも数えない）・残りのバーンダウン（`school/scrum/Burndown.tsx` の `remaining`。まだ来ていない日は線を引かない）・ベロシティ（過去の Sprint と並べる）・PBI を完了・進行中・未着手に分け、PBI の下に今やっている Task（今）と次の Task（次、着手可能）。数字は `model.ts` の `reviewTotals`（ボードと同じ決め方）と flow の `days`・`velocity` で、別の計算はしない。下にデモゴール（PBI 本文の見出しから）・残ったタスク・スライド用のコピー。ふりかえり（良かったこと・次に変えること）は別の道具でやるので画面からは外した（記録と口は残す）。反省・残ったタスクの理由は `apps/api/src/school/review/`（表 `school_review_notes`、`GET /api/school/review/notes?sprint=N`、`POST /api/school/review/notes {ops:[{op:"note", sprint, field, text, revision?}]}`。field は `good`・`change`・`reason:<Task の ref>`）。
+
+- All Projects の Overview: `apps/web/src/school/overview/`（画面は `/overview`）。見える全プロジェクトの合算。SCRUM が見える人には今の Sprint の達成率の円・バーンダウン・次の Task、全プロジェクトの In Progress、プロジェクトごとの数、全体の Flow。数字はどれも見る人の見えるプロジェクトだけを返す口（`/api/projects`・`/api/issues`・`/api/flow-metrics`）から取り、学校の記録は SCRUM が見えるときだけ読む。
 
 ## Wiki の直し（上流のファイルを書き換えた所）
 

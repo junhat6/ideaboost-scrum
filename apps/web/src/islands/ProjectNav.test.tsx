@@ -75,9 +75,10 @@ describe("ProjectNav", () => {
 			render(<ProjectNav />);
 			expect(screen.getByText("All Projects")).toBeTruthy();
 			expect(fetchMock).not.toHaveBeenCalled();
-			// No project badge in the global view; the heading links to the projects list.
-			expect(screen.getByText("All Projects").closest("a")?.getAttribute("href")).toBe("/");
-			expect(screen.getByRole("link", { name: "Overview" }).getAttribute("href")).toBe("/");
+			// Laminar: no project badge in the global view; the heading and Overview lead to the
+			// All Projects Overview (every visible project added up), not the projects list.
+			expect(screen.getByText("All Projects").closest("a")?.getAttribute("href")).toBe("/overview");
+			expect(screen.getByRole("link", { name: "Overview" }).getAttribute("href")).toBe("/overview");
 			expect(screen.getByRole("link", { name: "Issues" }).getAttribute("href")).toBe("/issues");
 			expect(screen.getByRole("link", { name: "Wiki" }).getAttribute("href")).toBe(
 				"/wiki?scope=workspace"
@@ -97,6 +98,16 @@ describe("ProjectNav", () => {
 		render(<ProjectNav pageLabel="Issues" />);
 		expect(screen.getByText("All Projects")).toBeTruthy();
 		expect(document.title).toBe("Issues — All Projects");
+	});
+
+	it("shows All Projects on the All Projects Overview, with Overview as the active tab", () => {
+		window.history.pushState({}, "", "/overview");
+		render(<ProjectNav pageLabel="Overview" />);
+		expect(screen.getByText("All Projects")).toBeTruthy();
+		expect(screen.getByRole("link", { name: "Overview" }).getAttribute("aria-current")).toBe(
+			"page"
+		);
+		expect(document.title).toBe("Overview — All Projects");
 	});
 
 	it("shows All Projects on any global list page with no project param", () => {

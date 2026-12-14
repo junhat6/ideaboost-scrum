@@ -13,10 +13,10 @@ export interface FlowDay {
 	openUnestimated: number | null;
 }
 
-// Drawn about as wide as it is shown at PC width, so the labels stay near 12px.
-const W = 900;
-const H = 280;
-const PAD = { l: 52, r: 24, t: 12, b: 28 };
+// Drawn about as wide as it is shown at PC width, so the labels stay near 12px. A narrower
+// place (the review's first screen) passes its own width so the labels keep their size.
+const W0 = 900;
+const H0 = 280;
 const fmt = (n: number) => String(Math.round(n * 10) / 10);
 const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
 
@@ -36,9 +36,26 @@ function paths(values: (number | null)[], x: (i: number) => number, y: (v: numbe
 	return out;
 }
 
-export function Burndown({ days }: { days: FlowDay[] }) {
+export function Burndown({
+	days,
+	remaining = false,
+	width = W0,
+	height = H0,
+	font = 12,
+}: {
+	days: FlowDay[];
+	/** Draw the rest (範囲 − 済み) as one line instead of 範囲 and 済み. Days not reached stay gaps. */
+	remaining?: boolean;
+	width?: number;
+	height?: number;
+	font?: number;
+}) {
+	const W = width;
+	const H = height;
+	const PAD = { l: Math.round(font * 4.3), r: 24, t: 12, b: Math.round(font * 2.3) };
 	const scope = days.map((d) => (d.total === null ? null : d.total + (d.deferred ?? 0)));
 	const done = days.map((d) => d.done);
+	const rest = scope.map((v, i) => (v === null ? null : v - (done[i] ?? 0)));
 	// A round top (10, 20, 50, 100, 200, ... steps of a quarter) so the ticks read as whole hours.
 	const top = Math.max(1, ...scope.map((v) => v ?? 0));
 	const step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500].find((s) => top / s <= 4) ?? 1000;
@@ -58,10 +75,12 @@ export function Burndown({ days }: { days: FlowDay[] }) {
 					y2: y(0),
 				}
 			: null;
-	const series = [
-		{ key: "scope", label: "範囲", color: "var(--color-accent)", values: scope },
-		{ key: "done", label: "済み", color: "var(--color-status-done)", values: done },
-	];
+	const series = remaining
+		? [{ key: "rest", label: "残り", color: "var(--color-accent)", values: rest }]
+		: [
+				{ key: "scope", label: "範囲", color: "var(--color-accent)", values: scope },
+				{ key: "done", label: "済み", color: "var(--color-status-done)", values: done },
+			];
 	return (
 		<div>
 			<svg
@@ -84,7 +103,7 @@ export function Burndown({ days }: { days: FlowDay[] }) {
 							x={PAD.l - 6}
 							y={y(t) + 4}
 							text-anchor="end"
-							font-size="12"
+							font-size={font}
 							fill="var(--color-text-muted)"
 						>
 							{fmt(t)}h
@@ -97,7 +116,7 @@ export function Burndown({ days }: { days: FlowDay[] }) {
 						x={x(i)}
 						y={H - 6}
 						text-anchor="middle"
-						font-size="12"
+						font-size={font}
 						fill="var(--color-text-muted)"
 					>
 						{md(d.date)}
@@ -120,7 +139,7 @@ export function Burndown({ days }: { days: FlowDay[] }) {
 							d={p}
 							fill="none"
 							stroke={s.color}
-							stroke-width="2"
+							stroke-width={remaining ? 3 : 2}
 							data-series={s.key}
 						/>
 					))
@@ -128,14 +147,20 @@ export function Burndown({ days }: { days: FlowDay[] }) {
 				{series.map((s) =>
 					s.values.map((v, i) =>
 						v === null ? null : (
-							<circle key={`${s.key}${days[i].date}`} cx={x(i)} cy={y(v)} r="3" fill={s.color}>
+							<circle
+								key={`${s.key}${days[i].date}`}
+								cx={x(i)}
+								cy={y(v)}
+								r={remaining ? 4 : 3}
+								fill={s.color}
+							>
 								<title>{`${md(days[i].date)} ${s.label} ${fmt(v)}h`}</title>
 							</circle>
 						)
 					)
 				)}
 			</svg>
-			<div class="mt-2 flex gap-4 text-xs text-text-muted">
+			<div class={`mt-2 flex gap-4 text-text-muted ${remaining ? "text-sm" : "text-xs"}`}>
 				{series.map((s) => (
 					<span key={s.key} class="inline-flex items-center gap-1">
 						<span class="inline-block w-3 h-[2px]" style={{ background: s.color }} />

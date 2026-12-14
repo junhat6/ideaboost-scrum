@@ -26,7 +26,7 @@ const isActive = (href: string): boolean =>
 type NavIcon = 'projects' | 'my-issues' | 'groups' | 'tokens' | 'daily';
 const navItems: Array<{ href: string; label: string; icon: NavIcon; glossaryId?: GlossaryTermId }> = [
   { href: '/', label: 'Projects', icon: 'projects' },
-  { href: '/issues', label: 'All Projects', icon: 'projects' },
+  { href: '/overview', label: 'All Projects', icon: 'projects' }, // fork: the All Projects Overview
   { href: '/my-issues', label: 'My Issues', icon: 'my-issues' },
   { href: '/daily', label: 'Daily', icon: 'daily' }, // fork: school daily scrum
   { href: '/settings/groups', label: 'Groups', icon: 'groups', glossaryId: 'groups' },

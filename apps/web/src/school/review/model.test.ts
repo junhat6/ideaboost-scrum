@@ -17,11 +17,22 @@ describe("the sprint review's numbers", () => {
 		expect(reviewTotals(rows)).toEqual({
 			planned: 15,
 			done: 8,
+			// planned = done + doing + todo; P-16 (着手可能, no SP, nothing started) is 未着手.
+			doing: 7,
+			todo: 0,
 			unpointed: 1,
 			count: { done: 2, doing: 3, dropped: 1 },
 		});
 		// Dropped Tasks are not work: 1 of 2.
 		expect(rows.find((r) => r.item.ref === "P-13")).toMatchObject({ tasks: 2, tasksDone: 1 });
+		expect(rows.map((r) => [r.item.ref, r.stage])).toEqual([
+			["P-11", "done"],
+			["P-12", "done"],
+			["P-13", "doing"],
+			["P-14", "doing"],
+			["P-15", "dropped"],
+			["P-16", "todo"],
+		]);
 	});
 
 	it("filters by genre and by the PBI's own people", () => {

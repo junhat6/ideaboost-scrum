@@ -144,6 +144,14 @@ export const SNAP: ReviewSnapshot = {
 			status: "作業中",
 		}),
 		item({
+			id: 24,
+			kind: "task",
+			ref: "T-24",
+			title: "発表の練習をする",
+			pbi: "P-14",
+			status: "着手可能",
+		}),
+		item({
 			id: 23,
 			kind: "task",
 			title: "t",
