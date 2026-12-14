@@ -44,7 +44,7 @@
 | `apps/api/src/mcp/catalog.ts`・`apps/api/src/routes/mcp.ts`・`apps/api/src/openapi.ts` | `schoolTools`／`schoolScrumOperations` の import と 1 行 | MCP の `get_scrum`・`scrum_write` と OpenAPI |
 | `apps/api/src/routes/mcp.ts` | MCP の説明文の「Projektor」を `BRAND_NAME` に置き換える 1 行 | MCP に Laminar と名乗らせる |
 | `apps/api/src/test/openapi.test.ts` | REST の表に `GET/POST /bot/scrum` と `GET /bot/scrum/flow`・`/baseline`・`/history`、`POST /bot/scrum/prs` の行 | 口の別名を表に載せる |
-| `apps/web/src/islands/issue-list/ListSection.tsx`・`MainContent.tsx`・`IssueListLayout.tsx` | ListSection に `epics`（あれば Epic → PBI → Task の木で並べる、`school/issues/tree.ts`）、IssueListLayout は SCRUM で絞ったときだけ渡す | 学校の一覧で段が一目で分かるように（[SCHOOL-SCRUM.md](SCHOOL-SCRUM.md)「書き方の型」） |
+| `apps/web/src/islands/issue-list/ListSection.tsx`・`MainContent.tsx`・`IssueListLayout.tsx` | ListSection に `epics`（あれば Epic → PBI → Task の木で並べる、`school/issues/tree.ts`）、IssueListLayout は SCRUM で絞ったときだけ渡す。木のときは残りのページを一度に読む（Task の PBI が後のページにあるため） | 学校の一覧で段が一目で分かるように（[SCHOOL-SCRUM.md](SCHOOL-SCRUM.md)「書き方の型」） |
 | `apps/web/src/islands/IssueDetail.tsx`・`IssueDetailParts.tsx` | SCRUM の issue で、題の上に `SchoolTrail`（Epic › PBI）を親のバッジの代わりに、題の下に `StoryLead`、BodySection に `shownBody`（ストーリーを除いた本文）、PBI も子（Task）を並べる（`hasChildList`、ChildIssuesSection の `listed`） | 同上 |
 | `apps/api/src/test/openapi.test.ts` | `GET /bot/scrum/styles` の行 | 書き方の型の口の別名 |
 | `bundle-budget.json` | `IssueList.js` の基準を +1.0 KiB、最初に読む JS に `current-sprint.js`（0.5 KiB、IssueList と IssueDetail で分け合う）を足す | 学校の一覧の木と、issue の画面の学校の部品の分 |
