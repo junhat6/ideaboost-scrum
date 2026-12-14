@@ -64,3 +64,12 @@ ideaboost-whiteboard の `/bot/scrum` と同じ形の口。`POST /bot/scrum`（=
 - 鍵なしでは読めないリポジトリ（Workers の共有の出口で断られる公開リポジトリ・非公開のもの）は、mini が押し込む：`POST /bot/scrum/prs {repos:[{repo, prs}]}`（`prs` は GitHub の `GET /repos/{repo}/pulls` の形そのまま、1 リポジトリ 500 件まで）。Cron の読みと同じ表へ入れ（同じ repo と number は上書き）、同じ推定で結ぶ。本文は番号を拾うだけで残さない。返り値はリポジトリごとの PR の件数・結ばれた件数・結ばれなかった件数。押し込んだリポジトリは `status = 'pushed <日付>'` になり、Cron が断られてもその表示は変えない。mini 側は ideaboost-whiteboard の `scripts/laminar-prs.mjs`（`npm run scrum:sync-laminar` の最後に流れる）。
 - 他のリポジトリの `#n` は、そのリポジトリの番号として扱い、idea-boost の番号とは見なさない（idea-boost への URL は見る）。6 桁以上は色の指定と重なるので数えない。
 - flow の `loose`：どれにも結ばれていない PR を作者ごとに出す（開いているものと、Sprint の間に開いた・閉じたもの）。ひとの画面で、作者の下に「どれにも結ばれていない」と並べる。flow の `pbis[].tasks` が 0 で PR も無い PBI には、PR の欄に赤い点を 1 つ出す（跡なし。`apps/web/src/school/scrum/trail.tsx`）。
+
+## 書き方の型（style）
+- 書き方の決まりは SCRUM の Wiki「Issue の書き方」に 1 枚。Epic（ジャンル）→ PBI → Task の 3 段で、上の段が文脈を持つので下の段の名前は短く、上の言葉を繰り返さない。
+  - PBI：題は短い名前。本文の先頭にユーザーストーリー 1 文（「〇〇として、△△したい。なぜなら、◇◇からだ。」、材料が無ければ簡易版「〇〇は△△できる」）、その下に `## デモ手順` 1〜3 行。
+  - Task：題は「〇〇を△△する」。本文は `## 完了条件` 1〜2 行。
+- 型に直した題・本文は `style {ref, source, title, body, genre?}` op で表 `school_styles` に置き、`GET /bot/scrum/styles`（MCP `get_scrum_styles`）で読む。issue そのものは変えない。`unstyle {ref}` で消す。ref はまだ無い項目でもよい。
+- 当てるのは毎朝の同期（ideaboost-whiteboard `scripts/laminar-style.mjs`）。今のボードの題・本文の代わりに style を送り、照らし合わせも style の方で比べるので、同期で元に戻らない。`source` は今のボードの題・本文の要約で、ボードの側が変わったら同期が書き直す。新しい・変わった項目は mini の `claude -p`（定額のログイン、従量課金の API キーは使わない）で書く。
+- `genre` は今のボードでジャンルの無い PBI に付けるジャンル。同期がそのジャンルを送るので、その PBI もジャンルの Epic の下に入る（ボードにジャンルがあればそちらが勝つ）。
+- 画面（`apps/web/src/school/issues/`）：Issues の一覧（List、SCRUM で絞ったとき）は Epic の見出し → PBI（太字）→ Task（字下げ・小さく）。PBI の画面は題の下にユーザーストーリーを 3 つの部分の文字の強弱で出し（誰として＝小さく、何をしたい＝大きく、なぜなら＝薄く）、本文にはその下の部分だけを出す。PBI の画面に Task を並べる。Task・PBI の画面は題の上に「Epic › PBI」。レビュー用まとめは `## デモ手順` をデモゴールとして読む。

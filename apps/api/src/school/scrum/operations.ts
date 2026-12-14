@@ -8,9 +8,10 @@ import {
 	ScrumHistorySchema,
 	ScrumPrsSchema,
 	ScrumReadSchema,
+	ScrumStylesSchema,
 	ScrumWriteSchema,
 } from "./schema";
-import { readScrum, writeScrum } from "./service";
+import { readScrum, readStyles, writeScrum } from "./service";
 
 const base = {
 	domain: "school",
@@ -70,6 +71,19 @@ export const schoolScrumOperations = [
 	}),
 	defineOperation({
 		...base,
+		id: "get_scrum_styles",
+		method: "GET",
+		path: "/api/school/scrum/styles",
+		tier: "read",
+		summary:
+			"How each PBI and Task reads in Laminar (written by the style op, applied by the morning sync): " +
+			"ref, the title and body to show, the genre for a PBI the board left without one, and source " +
+			"(the sync's digest of the board's title and body they were written from)",
+		input: ScrumStylesSchema,
+		run: (ctx) => readStyles(ctx),
+	}),
+	defineOperation({
+		...base,
 		id: "scrum_write",
 		method: "POST",
 		path: "/api/school/scrum",
@@ -88,6 +102,7 @@ export const schoolScrumOperations = [
 			"person {login, email | userId} (GitHub login → Laminar user; an email waits until that person signs in; reads show only login and linked), unperson {login}, " +
 			"epics {} (puts each PBI that has a genre and no parent under its genre's Epic, making the missing Epics). " +
 			"A genre is an Epic of the project (title = the genre); pbi.genre moves the PBI under it. " +
+			"style {ref, source, title, body, genre?} (how the item reads in Laminar: the morning sync shows this title and body instead of the board's; source is its digest of the board's text), unstyle {ref}. " +
 			"carry {} (once a sprint's review day is over and a later sprint has started, its unfinished PBIs and Tasks move to the current sprint; the hourly cron does it too). " +
 			"pbi.weights: up to 6 {login, share} adding up to 100 (null clears); the values at sprint start are kept " +
 			"by baseline (taken automatically after the first day if not sent) and never replaced. " +

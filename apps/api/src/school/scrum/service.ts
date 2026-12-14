@@ -86,6 +86,9 @@ const TABLES = [
 	// Unfinished work moved to the next sprint by carry.ts: the item as it was at the move, so
 	// the sprint it left keeps its review numbers.
 	`CREATE TABLE IF NOT EXISTS school_carryovers (workspace_id TEXT NOT NULL, issue_id TEXT NOT NULL, from_sprint INTEGER NOT NULL, to_sprint INTEGER NOT NULL, at INTEGER NOT NULL, item TEXT, PRIMARY KEY (workspace_id, issue_id, from_sprint))`,
+	// How an item reads in Laminar (the style op): the title and body to show, and the genre for a
+	// PBI the board left without one, with the digest of the board's text they were written from.
+	`CREATE TABLE IF NOT EXISTS school_styles (workspace_id TEXT NOT NULL, ref TEXT NOT NULL, source TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, genre TEXT, updated_at INTEGER NOT NULL, PRIMARY KEY (workspace_id, ref))`,
 	`CREATE TABLE IF NOT EXISTS school_baselines (workspace_id TEXT NOT NULL, sprint INTEGER NOT NULL, at INTEGER NOT NULL, actor TEXT NOT NULL, snapshot TEXT NOT NULL, PRIMARY KEY (workspace_id, sprint))`,
 ];
 const ready = new WeakSet<D1Database>();
@@ -183,6 +186,37 @@ export interface PrRef {
 	repo: string;
 	number: number;
 	state: "open" | "merged" | "closed";
+}
+
+/** How an item reads in Laminar (the style op, school_styles). */
+export interface StyleEntry {
+	source: string;
+	title: string;
+	body: string;
+	genre: string | null;
+}
+
+/** All the styles of the workspace (GET /bot/scrum/styles), by ref. */
+export async function readStyles(ctx: ServiceCtx) {
+	await ensureSchoolTables(ctx.db);
+	const rows = (
+		await ctx.db
+			.prepare(
+				"SELECT ref, source, title, body, genre, updated_at FROM school_styles WHERE workspace_id = ? ORDER BY ref"
+			)
+			.bind(ctx.workspaceId)
+			.all<StyleEntry & { ref: string; updated_at: number }>()
+	).results;
+	return {
+		styles: rows.map((r) => ({
+			ref: r.ref,
+			source: r.source,
+			title: r.title,
+			body: r.body,
+			genre: r.genre,
+			updatedAt: r.updated_at,
+		})),
+	};
 }
 
 /** One line of the plan: a milestone (end null) or a band (start..end). */
@@ -660,6 +694,7 @@ type Action =
 	| { kind: "unperson"; index: number; login: string }
 	| { kind: "epics"; index: number }
 	| { kind: "carry"; index: number }
+	| { kind: "style"; index: number; ref: string; style: StyleEntry | null }
 	| { kind: "pr"; index: number; pr: PrRef & { title: string | null }; keys: string[] };
 
 interface HistoryRow {
@@ -1215,6 +1250,22 @@ function simulate(ops: ScrumOp[], data: Awaited<ReturnType<typeof load>>, now: (
 				results.push({ op: "carry", created: false, changed: ["sprint"] });
 				break;
 			}
+			case "style": {
+				const style = {
+					source: op.source,
+					title: op.title,
+					body: op.body,
+					genre: op.genre ?? null,
+				};
+				actions.push({ kind: "style", index, ref: op.ref, style });
+				results.push({ op: "style", ref: op.ref, created: false, changed: ["style"] });
+				break;
+			}
+			case "unstyle": {
+				actions.push({ kind: "style", index, ref: op.ref, style: null });
+				results.push({ op: "unstyle", ref: op.ref, created: false, changed: ["style"] });
+				break;
+			}
 			case "unplan": {
 				if (!data.plan.some((p) => p.ref === op.ref))
 					throw ScrumError("plan_not_found", 404, index, op.ref);
@@ -1439,6 +1490,29 @@ async function execute(
 			const epics = await genreEpics(ctx, projectId, [...new Set(loose.map((r) => r.genre))]);
 			for (const r of loose)
 				await updateIssue(ctx, r.id, { parentId: epics.get(r.genre) as string });
+		} else if (a.kind === "style") {
+			if (a.style === null)
+				await ctx.db
+					.prepare("DELETE FROM school_styles WHERE workspace_id = ? AND ref = ?")
+					.bind(ctx.workspaceId, a.ref)
+					.run();
+			else
+				await ctx.db
+					.prepare(
+						`INSERT INTO school_styles (workspace_id, ref, source, title, body, genre, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+						 ON CONFLICT(workspace_id, ref) DO UPDATE SET source = excluded.source, title = excluded.title,
+						   body = excluded.body, genre = excluded.genre, updated_at = excluded.updated_at`
+					)
+					.bind(
+						ctx.workspaceId,
+						a.ref,
+						a.style.source,
+						a.style.title,
+						a.style.body,
+						a.style.genre,
+						now()
+					)
+					.run();
 		} else if (a.kind === "carry") {
 			await carryOver(ctx.db, ctx.workspaceId, now());
 		} else if (a.kind === "person" || a.kind === "unperson") {

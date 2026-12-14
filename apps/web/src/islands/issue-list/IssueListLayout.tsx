@@ -1,3 +1,4 @@
+import { SCHOOL_KEY as SCHOOL_PROJECT_KEY } from "../../school/scrum/current-sprint";
 import type { Issue } from "../board-utils";
 import CreateIssueModal from "./CreateIssueModal";
 import { deriveProjectOptions, deriveStatusOptions, deriveTypeOptions } from "./derive";
@@ -160,6 +161,7 @@ function IssueListMain({
 				nextCursor={data.nextCursor}
 				loadingMore={data.loadingMore}
 				loadMore={data.loadMore}
+				epics={filters.filterProject === SCHOOL_PROJECT_KEY ? data.epics : undefined}
 			/>
 
 			{/* Create issue modal (PROJ-62) */}

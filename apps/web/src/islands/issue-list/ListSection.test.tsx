@@ -133,3 +133,47 @@ describe("ListSection — multiple assignees", () => {
 		expect(screen.getByText("—")).toBeTruthy();
 	});
 });
+
+describe("ListSection — school tree (Laminar fork)", () => {
+	it("shows Epic headings, PBIs, and their Tasks indented under them", () => {
+		const epic = makeIssue({ id: "e1", number: 1, title: "アプリ", type_key: "epic" });
+		const pbi = makeIssue({
+			id: "pb",
+			number: 2,
+			title: "架空の取り組み",
+			type_key: "story",
+			parent_id: "e1",
+		});
+		const task = makeIssue({
+			id: "tk",
+			number: 3,
+			title: "架空を直す",
+			type_key: "task",
+			parent_id: "pb",
+		});
+		render(
+			<ListSection
+				issues={[task, pbi]}
+				projects={[]}
+				statuses={STATUSES}
+				updatingId={null}
+				updatingPriorityId={null}
+				changeStatus={() => {}}
+				changePriority={() => {}}
+				sortBy="number"
+				sortDir="asc"
+				onSort={() => {}}
+				nextCursor={null}
+				loadingMore={false}
+				loadMore={() => {}}
+				epics={[epic]}
+			/>
+		);
+		const rows = [...document.querySelectorAll("tbody tr")].map((r) => r.textContent ?? "");
+		expect(rows[0]).toBe("アプリ");
+		expect(rows[1]).toContain("架空の取り組み");
+		expect(rows[2]).toContain("架空を直す");
+		expect(screen.getByText("架空の取り組み").className).toContain("font-semibold");
+		expect(screen.getByText("架空を直す").closest("td")?.className).toContain("pl-8");
+	});
+});

@@ -1,8 +1,10 @@
 // A PBI's demo goal from its body (the same reading as the current board's goalSections/demoGoals):
 // the sections under the goal headings, outside code fences and comments. When both an experience
-// heading and an acceptance heading are there, both are shown with their headings.
+// heading and an acceptance heading are there, both are shown with their headings. 「デモ手順」is
+// the school's way of writing a PBI (the SCRUM wiki「Issue の書き方」).
 
 const GOAL_HEADINGS = [
+	"デモ手順",
 	"ユーザーに提供する体験",
 	"受け入れ条件・デモ確認内容",
 	"受け入れ条件",
@@ -12,6 +14,7 @@ const GOAL_HEADINGS = [
 	"デモのゴール",
 ];
 const EXPERIENCE = [
+	"デモ手順",
 	"ユーザーに提供する体験",
 	"デモゴール",
 	"提供したい体験",

@@ -543,12 +543,16 @@ export function BodySection({
 	issueId,
 	workspaceSlug,
 	fetchIssue,
+	shownBody,
 }: {
 	issue: IssueData;
 	issueId: string;
 	workspaceSlug?: string;
 	fetchIssue: () => Promise<void>;
+	/** Laminar fork: what to show when not editing (a school PBI's body without its story). */
+	shownBody?: string;
 }) {
+	const shown = shownBody ?? issue.body;
 	const {
 		editingBody,
 		editBody,
@@ -610,13 +614,13 @@ export function BodySection({
 					savingBody={savingBody}
 					workspaceSlug={workspaceSlug}
 				/>
-			) : issue.body ? (
+			) : shown ? (
 				<div
 					ref={bodyRef}
 					class="prose prose-sm max-w-none break-words"
-					dangerouslySetInnerHTML={{ __html: renderMd(issue.body) }}
+					dangerouslySetInnerHTML={{ __html: renderMd(shown) }}
 				/>
-			) : (
+			) : shownBody !== undefined && issue.body ? null : (
 				<p class="text-text-muted italic">No description.</p>
 			)}
 			<style>{MERMAID_PROSE_STYLES}</style>
@@ -627,11 +631,14 @@ export function BodySection({
 export function ChildIssuesSection({
 	issue,
 	childIssues,
+	listed,
 }: {
 	issue: IssueData;
 	childIssues: IssueData[];
+	/** Laminar fork: also list the children of a non-epic (a school PBI's Tasks). */
+	listed?: boolean;
 }) {
-	if (issue.type_key !== "epic") return null;
+	if (!(listed ?? issue.type_key === "epic")) return null;
 
 	return (
 		<section class="mb-8">
