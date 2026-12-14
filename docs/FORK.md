@@ -66,6 +66,7 @@
 
 ## 学校の画面の置き場所
 
+- 学校の口の権限: `apps/api/src/school/access.ts`。学校の記録は SCRUM プロジェクトの物として、上流の `assertProjectAccess` で読む・書くを確かめる（scrum の操作の `run`、daily と review の router の middleware）。上流のファイルは書き換えていない。
 - レビュー用の画面: `apps/web/src/school/review/`（`/review` は今日の Sprint、`/review?sprint=<番号>` はその回。Sprint の画面の学校の欄の「レビュー用」、All Projects の Overview の「Review」から開く）。最初の 1 画面にスライドの始めと同じ物を、押さずに出す: 達成率の円（`Ring.tsx`。完了 SP ÷ 予定 SP、見送りは予定にも完了にも数えない）・残りのバーンダウン（`school/scrum/Burndown.tsx` の `remaining`。まだ来ていない日は線を引かない）・ベロシティ（過去の Sprint と並べる）・PBI を完了・進行中・未着手に分け、PBI の下に今やっている Task（今）と次の Task（次、着手可能）。数字は `model.ts` の `reviewTotals`（ボードと同じ決め方）と flow の `days`・`velocity` で、別の計算はしない。下にデモゴール（PBI 本文の見出しから）・残ったタスク・スライド用のコピー。ふりかえり（良かったこと・次に変えること）は別の道具でやるので画面からは外した（記録と口は残す）。反省・残ったタスクの理由は `apps/api/src/school/review/`（表 `school_review_notes`、`GET /api/school/review/notes?sprint=N`、`POST /api/school/review/notes {ops:[{op:"note", sprint, field, text, revision?}]}`。field は `good`・`change`・`reason:<Task の ref>`）。
 
 - Backlog（リファインメント）: `apps/web/src/school/backlog/`（画面は `/backlog`。Sprint の画面の学校の欄と All Projects の Overview から開く）。今の Sprint に入っていない、閉じていない PBI を優先の順に、SP・サイズと 1 画面で。行をドラッグ（pointer のイベントなのでマウス・指・ペン）するか、行にフォーカスして Alt+↑／Alt+↓ で並べ替える（↑／↓ は行の移動）。並びは学校の記録の `rank` に `{op:"rank"}` で書き、一度並べるとその workspace の並びは Laminar の物になり、毎朝の同期の `order` で元に戻らない（[SCHOOL-SCRUM.md](SCHOOL-SCRUM.md) の「PBI の並び」。戻し方もそこ）。上流の Issues の Backlog の並び（画面の中だけで保存しない）は使っていない。

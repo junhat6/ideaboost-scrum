@@ -1,5 +1,6 @@
 import { IDEMPOTENT_WRITE } from "../../mcp/annotations";
 import { defineOperation } from "../../operations/define";
+import { assertSchoolAccess } from "../access";
 import { readBaseline, readFlow, readHistory } from "./flow";
 import { pushPrs } from "./pr-sync";
 import {
@@ -31,7 +32,10 @@ export const schoolScrumOperations = [
 			"(ref, id, status word, points/estimate, revision) and each sprint's summary " +
 			"(points, hours, done hours, unset counts; dropped items are left out)",
 		input: ScrumReadSchema,
-		run: (ctx, input) => readScrum(ctx, input),
+		run: async (ctx, input) => {
+			await assertSchoolAccess(ctx, "read");
+			return readScrum(ctx, input);
+		},
 	}),
 	defineOperation({
 		...base,
@@ -45,7 +49,10 @@ export const schoolScrumOperations = [
 			"average of the last 3 ended sprints) and each PBI's weights now and at sprint start. " +
 			"Default sprint: the one running today",
 		input: ScrumFlowSchema,
-		run: (ctx, input) => readFlow(ctx, input),
+		run: async (ctx, input) => {
+			await assertSchoolAccess(ctx, "read");
+			return readFlow(ctx, input);
+		},
 	}),
 	defineOperation({
 		...base,
@@ -56,7 +63,10 @@ export const schoolScrumOperations = [
 		summary:
 			"The first values of a sprint (PBI points and weights, Task estimates) as kept at its start. Null if none yet",
 		input: ScrumBaselineSchema,
-		run: (ctx, input) => readBaseline(ctx, input),
+		run: async (ctx, input) => {
+			await assertSchoolAccess(ctx, "read");
+			return readBaseline(ctx, input);
+		},
 	}),
 	defineOperation({
 		...base,
@@ -67,7 +77,10 @@ export const schoolScrumOperations = [
 		summary:
 			"The change log the hours burndown replays (Laminar's own changes and the board's history sent by the event op), oldest first",
 		input: ScrumHistorySchema,
-		run: (ctx, input) => readHistory(ctx, input),
+		run: async (ctx, input) => {
+			await assertSchoolAccess(ctx, "read");
+			return readHistory(ctx, input);
+		},
 	}),
 	defineOperation({
 		...base,
@@ -80,7 +93,10 @@ export const schoolScrumOperations = [
 			"ref, the title and body to show, the genre for a PBI the board left without one, and source " +
 			"(the sync's digest of the board's title and body they were written from)",
 		input: ScrumStylesSchema,
-		run: (ctx) => readStyles(ctx),
+		run: async (ctx) => {
+			await assertSchoolAccess(ctx, "read");
+			return readStyles(ctx);
+		},
 	}),
 	defineOperation({
 		...base,
@@ -112,7 +128,10 @@ export const schoolScrumOperations = [
 			"Use a new requestId per write: the same body again returns alreadyProcessed, another body is " +
 			"request_id_reused. On result_unknown read the record before deciding to resend",
 		input: ScrumWriteSchema,
-		run: (ctx, input) => writeScrum(ctx, input),
+		run: async (ctx, input) => {
+			await assertSchoolAccess(ctx, "edit");
+			return writeScrum(ctx, input);
+		},
 	}),
 	defineOperation({
 		...base,
@@ -128,6 +147,9 @@ export const schoolScrumOperations = [
 			"for issue numbers) and linked to PBIs / Tasks by the same guesses; a link set by the pr op always wins. " +
 			"Returns per repository how many PRs there are and how many are linked",
 		input: ScrumPrsSchema,
-		run: (ctx, input) => pushPrs(ctx, input),
+		run: async (ctx, input) => {
+			await assertSchoolAccess(ctx, "edit");
+			return pushPrs(ctx, input);
+		},
 	}),
 ];
