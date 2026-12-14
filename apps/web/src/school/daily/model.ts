@@ -57,6 +57,8 @@ export interface DailyView {
 	notes: Record<"general" | "teacher", { body: string; rev: number }>;
 	tasks: Record<string, DailyTask[]>;
 	trace: Record<string, DailyTrace[]>;
+	/** Today and the school days just before it (newest first), and whether each has a record. */
+	recent?: { date: string; recorded: boolean }[];
 	canWrite: boolean;
 	features?: { voice: boolean; ai: boolean; sheet?: boolean };
 }
@@ -143,6 +145,12 @@ export function clock(ms: number): string {
 
 const WEEK = "日月火水木金土";
 /** 12/11（金） */
+/** "12/11" and its weekday "金", for the list of recent days. */
+export function dayParts(date: string): { md: string; week: string } {
+	const d = new Date(`${date}T00:00:00Z`);
+	return { md: `${d.getUTCMonth() + 1}/${d.getUTCDate()}`, week: WEEK[d.getUTCDay()] };
+}
+
 export function dayLabel(date: string): string {
 	const d = new Date(`${date}T00:00:00Z`);
 	return `${d.getUTCMonth() + 1}/${d.getUTCDate()}（${WEEK[d.getUTCDay()]}）`;

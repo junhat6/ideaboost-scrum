@@ -88,8 +88,13 @@ export interface DailyView {
 	notes: Record<NotePhase, { body: string; rev: number }>;
 	tasks: Record<string, DailyTask[]>;
 	trace: Record<string, DailyTrace[]>;
+	/** Today and the school days just before it (newest first), and whether each has a record. */
+	recent: { date: string; recorded: boolean }[];
 	canWrite: boolean;
 }
+
+/** How many school days before today the screen lists for looking back (the owner, 2026-12-14). */
+export const RECENT_DAYS = 3;
 
 function canWrite(ctx: ServiceCtx) {
 	return ctx.role !== undefined && ctx.role !== "viewer";
@@ -370,15 +375,22 @@ export async function getDaily(
 	const today = jstDate(now);
 	const date = input.date ?? today;
 	if (!validDate(date)) throw invalid("date", "must be YYYY-MM-DD");
-	const known = await knownDays(ctx, addDays(date, -200), addDays(date, 200));
+	const [lo, hi] = date < today ? [date, today] : [today, date];
+	const known = await knownDays(ctx, addDays(lo, -200), addDays(hi, 200));
 	const previousDate = previousSchoolDay(known, date);
+	const recentDates = [today];
+	for (let i = 0; i < RECENT_DAYS; i++) {
+		const d = previousSchoolDay(known, recentDates[recentDates.length - 1]);
+		if (!d) break;
+		recentDates.push(d);
+	}
 	const orm = drizzle(ctx.db);
 	const [members, { project, sprint }] = await Promise.all([
 		dailyMembers(ctx),
 		dailyProject(ctx, input.projectId),
 	]);
 	const memberIds = members.map((m) => m.userId);
-	const [entryRows, prevRows, noteRows] = await Promise.all([
+	const [entryRows, prevRows, noteRows, recordedRows] = await Promise.all([
 		orm
 			.select()
 			.from(schoolDailyEntries)
@@ -405,6 +417,7 @@ export async function getDaily(
 				and(eq(schoolDailyNotes.workspaceId, ctx.workspaceId), eq(schoolDailyNotes.date, date))
 			)
 			.all(),
+		recordedDays(ctx, recentDates),
 	]);
 	const entries: Record<string, DailyEntry> = {};
 	for (const r of entryRows)
@@ -451,8 +464,38 @@ export async function getDaily(
 		notes,
 		tasks,
 		trace,
+		recent: recentDates.map((d) => ({ date: d, recorded: recordedRows.has(d) })),
 		canWrite: canWrite(ctx),
 	};
+}
+
+/** Which of `dates` have something written (a member's entry or a note). */
+async function recordedDays(ctx: ServiceCtx, dates: string[]): Promise<Set<string>> {
+	const orm = drizzle(ctx.db);
+	const [e, n] = await Promise.all([
+		orm
+			.selectDistinct({ date: schoolDailyEntries.date })
+			.from(schoolDailyEntries)
+			.where(
+				and(
+					eq(schoolDailyEntries.workspaceId, ctx.workspaceId),
+					inArray(schoolDailyEntries.date, dates)
+				)
+			)
+			.all(),
+		orm
+			.selectDistinct({ date: schoolDailyNotes.date })
+			.from(schoolDailyNotes)
+			.where(
+				and(
+					eq(schoolDailyNotes.workspaceId, ctx.workspaceId),
+					inArray(schoolDailyNotes.date, dates),
+					ne(schoolDailyNotes.body, "")
+				)
+			)
+			.all(),
+	]);
+	return new Set([...e, ...n].map((r) => r.date));
 }
 
 export async function putEntry(

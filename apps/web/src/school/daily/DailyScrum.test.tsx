@@ -453,3 +453,34 @@ describe("DailyScrum when the screen is left and opened again", () => {
 		expect(screen.getByText("一覧を作った")).toBeTruthy();
 	});
 });
+
+describe("DailyScrum's recent days", () => {
+	it("lists today and the last school days, marks the ones with a record, and links to each", async () => {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(
+				async () =>
+					new Response(
+						JSON.stringify({
+							...VIEW,
+							recent: [
+								{ date: "2026-12-11", recorded: true },
+								{ date: "2026-12-10", recorded: false },
+								{ date: "2026-12-09", recorded: true },
+								{ date: "2026-12-08", recorded: true },
+							],
+						}),
+						{ headers: { "Content-Type": "application/json" } }
+					)
+			)
+		);
+		render(<DailyScrum workspaceSlug="ws" />);
+		const nav = await screen.findByRole("navigation", { name: "日付" });
+		const links = [...nav.querySelectorAll("a")];
+		expect(links.map((a) => a.textContent)).toEqual(["12/11今日", "12/10木", "12/9水", "12/8火"]);
+		expect(links[0].getAttribute("href")).toBe("/daily/");
+		expect(links[0].getAttribute("aria-current")).toBe("date");
+		expect(links[2].getAttribute("href")).toBe("/daily/?date=2026-12-09");
+		expect(nav.querySelectorAll('[aria-label="記録あり"]')).toHaveLength(2);
+	});
+});

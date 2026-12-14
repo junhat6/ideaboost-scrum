@@ -2,6 +2,7 @@
 // from the voice module, the microphone); the turns go general → each member → teacher;
 // each member's yesterday / today / blockers sit side by side so all three fit at 100%
 // on a PC. Keys: ↑ ← K PageUp back, ↓ → J PageDown on.
+import type { JSX } from "preact";
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { useRememberedState } from "../../lib/remembered-state";
 import { ApiError, apiFetch } from "../../utils/api-client";
@@ -25,6 +26,7 @@ import {
 	type DailyMember,
 	type DailyView,
 	dayLabel,
+	dayParts,
 	FIELDS,
 	type Field,
 	GENERAL,
@@ -906,8 +908,40 @@ export default function DailyScrum({ workspaceSlug }: Props) {
 			return !!e && (e.absent || !!(e.yesterday || e.today || e.blockers));
 		});
 
+	// Today and the last few school days, to look back at what was said (the owner's picture, 12/14).
+	const days = view.recent?.length ? (
+		<nav class="sd-days" aria-label="日付">
+			<ol>
+				{view.recent.map(({ date: d, recorded }) => {
+					const { md, week } = dayParts(d);
+					return (
+						<li key={d}>
+							<a
+								class="sd-day"
+								href={d === view.today ? "/daily/" : `/daily/?date=${d}`}
+								aria-current={d === view.date ? "date" : undefined}
+							>
+								<b>{md}</b>
+								{recorded && d !== view.today && (
+									<span class="sd-day-dot" role="img" aria-label="記録あり" />
+								)}
+								<span>{d === view.today ? "今日" : week}</span>
+							</a>
+						</li>
+					);
+				})}
+			</ol>
+		</nav>
+	) : null;
+	const shell = (screen: JSX.Element) => (
+		<div class="sd-frame">
+			{days}
+			{screen}
+		</div>
+	);
+
 	if (phase === null) {
-		return (
+		return shell(
 			<div class="sd-root">
 				{head}
 				<section class="sd-ready">
@@ -986,7 +1020,7 @@ export default function DailyScrum({ workspaceSlug }: Props) {
 	);
 
 	if (phase === END) {
-		return (
+		return shell(
 			<div class="sd-root">
 				{head}
 				<section class="sd-summary">
@@ -1016,7 +1050,7 @@ export default function DailyScrum({ workspaceSlug }: Props) {
 					view.previous[member.userId]
 				)
 		: null;
-	return (
+	return shell(
 		<div class="sd-root sd-live">
 			{head}
 			<div class="sd-body">

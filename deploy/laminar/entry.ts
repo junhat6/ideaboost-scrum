@@ -13,13 +13,14 @@ import type { Env } from "@projektor/types";
 import api from "../../apps/api/src/index";
 import { carryOverAll } from "../../apps/api/src/school/scrum/carry";
 import { syncSchoolPrs } from "../../apps/api/src/school/scrum/pr-sync";
+import { APP_PATH } from "./app-path";
 
 export const SCHOOL_PR_CRON = "17 * * * *";
 
 export { RateLimiter, WorkspaceHub } from "../../apps/api/src/index";
 export { SchoolAiBudget, SchoolDailyLive } from "../../apps/api/src/school/daily/objects";
 
-const APP_PATH = /^\/(?:api|bot|mcp|auth|oauth|\.well-known)(?:\/|$)|^\/wiki$/;
+
 
 export default {
 	async fetch(request: Request, env: Env & { CANONICAL_HOST?: string }, ctx: ExecutionContext) {
