@@ -2,6 +2,7 @@
 // no value (a gap, never 0), and shows the start weights only when they changed.
 import { cleanup, render, waitFor } from "@testing-library/preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { firstSchoolDay } from "./Burndown";
 import SchoolSprintPanel, { type SchoolFlow, SchoolSprintView } from "./SchoolSprintPanel";
 
 const day = (date: string, n: number, v: [number, number] | null) => ({
@@ -76,6 +77,16 @@ describe("SchoolSprintView", () => {
 		expect(container.querySelector('[data-series="ideal"]')).not.toBeNull();
 		expect(container.querySelector("input, textarea, select")).toBeNull();
 		expect(container.querySelector('a[href^="/review?sprint="]')?.textContent).toBe("レビュー用");
+	});
+
+	it("labels day 0 開始 and dates only the sprint's school days on the axis", () => {
+		const { container } = render(<SchoolSprintView flow={FLOW} />);
+		const axis = [...container.querySelectorAll("svg text")]
+			.map((t) => t.textContent)
+			.filter((t) => t === "開始" || /^\d+\/\d+$/.test(t ?? ""));
+		expect(axis).toEqual(["開始", "12/2", "12/3", "12/4"]);
+		expect(firstSchoolDay(FLOW)).toBe("2026-12-02");
+		expect(firstSchoolDay({ ...FLOW, days: [] })).toBe("2026-12-01");
 	});
 });
 

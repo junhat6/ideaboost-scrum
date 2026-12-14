@@ -14,7 +14,7 @@ import { apiFetch } from "../../utils/api-client";
 import { projectBadgeStyle } from "../../utils/project-color";
 import { type ReviewSnapshot, reviewRows, reviewTotals } from "../review/model";
 import { Ring } from "../review/Ring";
-import { Burndown } from "../scrum/Burndown";
+import { Burndown, firstSchoolDay } from "../scrum/Burndown";
 import { SCHOOL_PROJECT_KEY, type SchoolFlow } from "../scrum/SchoolSprintPanel";
 
 interface Project {
@@ -60,7 +60,7 @@ function SchoolSprint({ flow, snap }: { flow: SchoolFlow; snap: ReviewSnapshot }
 			<div class="flex items-baseline gap-3 mb-4">
 				<h2 class="m-0 text-lg font-semibold text-text-base">{flow.sprint.title}</h2>
 				<span class="text-sm text-text-muted">
-					{md(flow.sprint.start)}〜{md(flow.sprint.review)}
+					{md(firstSchoolDay(flow))}〜{md(flow.sprint.review)}
 				</span>
 				<a
 					href="/review"

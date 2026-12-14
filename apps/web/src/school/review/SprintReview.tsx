@@ -9,7 +9,7 @@
 // /api/school/review/notes; names and icons from the daily's members when they load.
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { apiFetch } from "../../utils/api-client";
-import { Burndown } from "../scrum/Burndown";
+import { Burndown, firstSchoolDay } from "../scrum/Burndown";
 import { type SchoolFlow, Velocity } from "../scrum/SchoolSprintPanel";
 import { Trail } from "../scrum/trail";
 import { copyReview } from "./copy";
@@ -192,7 +192,7 @@ export function SprintReviewView({
 		const allTotals = reviewTotals(all);
 		const ok = await copyReview({
 			title: flow.sprint.title,
-			period: `${md(flow.sprint.start)}〜${md(flow.sprint.review)}`,
+			period: `${md(firstSchoolDay(flow))}〜${md(flow.sprint.review)}`,
 			goal: sprint?.goal ?? "",
 			done: allTotals.done,
 			planned: allTotals.planned,
@@ -219,7 +219,7 @@ export function SprintReviewView({
 			<header class="flex items-baseline gap-4 flex-wrap">
 				<h1 class="m-0 text-3xl font-bold text-text-base">{flow.sprint.title}</h1>
 				<span class="text-lg text-text-muted">
-					{md(flow.sprint.start)}〜{md(flow.sprint.review)}
+					{md(firstSchoolDay(flow))}〜{md(flow.sprint.review)}
 				</span>
 				<span class="ml-auto flex items-center gap-3">
 					<span role="status" class="text-sm text-text-muted">
