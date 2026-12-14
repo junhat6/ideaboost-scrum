@@ -1,0 +1,14 @@
+---
+// fork: the All Projects Overview (apps/web/src/school/overview), every visible project added up.
+import Base from '../layouts/Base.astro';
+import ProjectNav from '../islands/ProjectNav';
+import AllProjectsOverview from '../school/overview/AllProjectsOverview';
+
+const workspaceSlug = import.meta.env.PUBLIC_WORKSPACE_SLUG as string | undefined;
+---
+<Base title="Overview — Projektor">
+  <ProjectNav client:load transition:persist="project-nav" transition:persist-props workspaceSlug={workspaceSlug} pageLabel="Overview" />
+  <div class="page-container">
+    <AllProjectsOverview client:load workspaceSlug={workspaceSlug} />
+  </div>
+</Base>

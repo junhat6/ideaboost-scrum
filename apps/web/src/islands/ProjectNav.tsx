@@ -30,7 +30,8 @@ const TABS: Array<{ label: string; path: string }> = [
 // (/projects/<KEY>/issues/<N>/…), so it resolves from the path instead of
 // the sticky fallback. The feedback source detail page has no project key
 // in its path or query, so it keeps the old resolution there.
-const LIST_PATHS = ["/issues", "/wiki", "/sprints", "/epics", "/metrics", "/feedback"];
+// Laminar: /overview is the All Projects Overview (every visible project added up).
+const LIST_PATHS = ["/issues", "/wiki", "/sprints", "/epics", "/metrics", "/feedback", "/overview"];
 
 // Global href for a tab in the All Projects view. Issues is the unfiltered
 // list, Wiki is the workspace-wide wiki (?scope=workspace), Overview is the
@@ -38,10 +39,13 @@ const LIST_PATHS = ["/issues", "/wiki", "/sprints", "/epics", "/metrics", "/feed
 // too — their pages list every project when opened with no project param —
 // so they link bare instead of silently scoping to whatever project was open last.
 function globalTabHref(path: string): string {
-	if (path === "/projects/view") return "/";
+	// Laminar: the All Projects Overview adds up every visible project (was the projects list).
+	if (path === "/projects/view") return ALL_PROJECTS_OVERVIEW;
 	if (path === "/wiki") return "/wiki?scope=workspace";
 	return path;
 }
+
+const ALL_PROJECTS_OVERVIEW = "/overview";
 
 const KEY_BADGE_CLASS =
 	"font-mono text-[0.72rem] font-medium px-[0.4rem] py-[0.1rem] rounded-[3px] bg-surface border border-border" +
@@ -62,7 +66,11 @@ function tabClass(active: boolean): string {
 
 function isTabActive(path: string, activePath: string): boolean {
 	if (path === "/projects/view") {
-		return activePath === "/projects/view" || activePath.startsWith("/projects/view/");
+		return (
+			activePath === "/projects/view" ||
+			activePath.startsWith("/projects/view/") ||
+			activePath.replace(/\/+$/, "") === ALL_PROJECTS_OVERVIEW
+		);
 	}
 	// A deployed instance serves each page at its trailing-slash URL ("/issues/"), while
 	// the dev server uses "/issues". Compare without the slash so the tab is marked
@@ -306,7 +314,7 @@ export default function ProjectNav({ workspaceSlug, pageLabel }: Props) {
 	}
 
 	const overviewHref = isAllProjects
-		? "/"
+		? ALL_PROJECTS_OVERVIEW
 		: project?.slug
 			? `/projects/view/${encodeURIComponent(project.slug)}`
 			: "/projects/view";

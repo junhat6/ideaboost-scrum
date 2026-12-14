@@ -44,11 +44,33 @@ export function groupOf(p: Pick<ReviewItem, "status" | "reason">): Group {
 	return "doing";
 }
 
+/**
+ * Where a PBI stands on the review's board. done and dropped are the Group; the rest of the
+ * Group "doing" splits into 進行中 (it says it is being worked on, or a Task has started) and
+ * 未着手 (still 未整理・壁打ち中・着手可能 and no Task started). The SP totals use Group only.
+ */
+export type Stage = "done" | "doing" | "todo" | "dropped";
+export const STAGE_LABEL: Record<Stage, string> = {
+	done: "完了",
+	doing: "進行中",
+	todo: "未着手",
+	dropped: "見送り",
+};
+/** Statuses that mean someone is working on it now. */
+export const ACTIVE_STATUSES = new Set(["作業中", "レビュー中"]);
+/** The status that means it can be picked up next. */
+export const NEXT_STATUS = "着手可能";
+
 export interface ReviewRow {
 	item: ReviewItem;
 	group: Group;
+	stage: Stage;
 	tasks: number;
 	tasksDone: number;
+	/** Its Tasks being worked on now (作業中・レビュー中). */
+	now: ReviewItem[];
+	/** Its Tasks ready to pick up next (着手可能). */
+	next: ReviewItem[];
 }
 export interface Filter {
 	genre: string | null;
@@ -63,11 +85,18 @@ export function reviewRows(snap: ReviewSnapshot, sprint: number): ReviewRow[] {
 		const tasks = snap.tasks.filter(
 			(t) => t.pbi != null && String(t.pbi) === String(keyOf(item)) && groupOf(t) !== "dropped"
 		);
+		const group = groupOf(item);
+		const now = tasks.filter((t) => groupOf(t) === "doing" && ACTIVE_STATUSES.has(t.status));
+		const tasksDone = tasks.filter((t) => groupOf(t) === "done").length;
+		const started = ACTIVE_STATUSES.has(item.status) || now.length > 0 || tasksDone > 0;
 		return {
 			item,
-			group: groupOf(item),
+			group,
+			stage: group === "doing" && !started ? "todo" : group,
 			tasks: tasks.length,
-			tasksDone: tasks.filter((t) => groupOf(t) === "done").length,
+			tasksDone,
+			now,
+			next: tasks.filter((t) => groupOf(t) === "doing" && t.status === NEXT_STATUS),
 		};
 	});
 }
@@ -82,12 +111,17 @@ export const applyFilter = (rows: ReviewRow[], f: Filter) =>
 const sumPoints = (rows: ReviewRow[]) =>
 	rows.reduce((a, r) => a + (typeof r.item.points === "number" ? r.item.points : 0), 0);
 
-/** SP: planned (everything not dropped) and done; how many PBIs have no SP yet. */
+/**
+ * SP: planned (everything not dropped) and done; how many PBIs have no SP yet. doing and todo
+ * split the rest of the plan by Stage (planned = done + doing + todo).
+ */
 export function reviewTotals(rows: ReviewRow[]) {
 	const kept = rows.filter((r) => r.group !== "dropped");
 	return {
 		planned: sumPoints(kept),
 		done: sumPoints(rows.filter((r) => r.group === "done")),
+		doing: sumPoints(rows.filter((r) => r.stage === "doing")),
+		todo: sumPoints(rows.filter((r) => r.stage === "todo")),
 		unpointed: kept.filter((r) => typeof r.item.points !== "number").length,
 		count: { done: 0, doing: 0, dropped: 0, ...countBy(rows) },
 	};

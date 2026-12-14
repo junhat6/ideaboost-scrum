@@ -18,8 +18,37 @@ describe("SprintReviewView", () => {
 			container.querySelector('[data-group="doing"] [data-pbi="P-13"]')?.textContent
 		).toContain("タスク 1/2");
 		expect(container.querySelector('[data-group="dropped"] [data-pbi="P-15"]')).not.toBeNull();
-		expect(container.querySelector('path[data-series="scope"]')).not.toBeNull();
+		expect(container.querySelector('path[data-series="rest"]')).not.toBeNull();
 		expect(container.querySelectorAll("input, textarea, select")).toHaveLength(0);
+	});
+
+	it("rings 完了 SP ÷ 予定 SP (見送り is neither) and splits the rest into 進行中 and 未着手", () => {
+		const { container } = render(<SprintReviewView flow={FLOW} snap={SNAP} people={new Map()} />);
+		expect(container.querySelector("[data-pct]")?.textContent).toBe("53%");
+		expect(container.querySelector('[data-sp="doing"]')?.textContent).toContain("7 SP");
+		expect(container.querySelector('[data-sp="todo"]')?.textContent).toContain("0 SP");
+		// 着手可能 with no Task started is not started yet.
+		expect(container.querySelector('[data-group="todo"] [data-pbi="P-16"]')).not.toBeNull();
+		expect(container.querySelector('[data-count="todo"]')?.textContent).toBe("1");
+	});
+
+	it("marks the Tasks being worked on (今) and the ones ready next (次) under their PBI", () => {
+		const { container } = render(<SprintReviewView flow={FLOW} snap={SNAP} people={new Map()} />);
+		expect(container.querySelector('[data-pbi="P-13"] [data-task="now"]')?.textContent).toBe(
+			"今通知の文を決める"
+		);
+		expect(container.querySelector('[data-pbi="P-14"] [data-task="next"]')?.textContent).toBe(
+			"次発表の練習をする"
+		);
+		expect(container.querySelector('[data-group="done"] [data-task]')).toBeNull();
+	});
+
+	it("draws what is left on the days reached only, never down to 0 on the days ahead", () => {
+		const { container } = render(<SprintReviewView flow={FLOW} snap={SNAP} people={new Map()} />);
+		// 6 days with a value out of 9: one line of 6 points, no point for the rest.
+		const path = container.querySelector('path[data-series="rest"]')?.getAttribute("d") ?? "";
+		expect(path.split("L")).toHaveLength(6);
+		expect(container.querySelectorAll("svg circle[r='4']")).toHaveLength(6);
 	});
 
 	it("narrows to a genre and a person with one press each, and back", () => {
@@ -32,7 +61,7 @@ describe("SprintReviewView", () => {
 		expect(
 			[...container.querySelectorAll("[data-pbi]")].map((e) => e.getAttribute("data-pbi"))
 		).toEqual(["P-11", "P-15"]);
-		expect(container.querySelector("[data-totals]")?.textContent).not.toContain("ベロシティの平均");
+		expect(screen.getByRole("region", { name: "Velocity" }).textContent).toContain("Sprint 全体");
 	});
 });
 
@@ -65,35 +94,20 @@ describe("SprintReview", () => {
 });
 
 describe("SprintReviewView with the notes", () => {
-	it("shows demo goals and reasons, and saves a reflection once when the person leaves the box", () => {
-		const save = vi.fn();
+	it("shows demo goals and the left Tasks' reasons, and no box for the reflection", () => {
 		const notes = {
 			canWrite: true,
 			notes: { "reason:T-22": { text: "作り物の理由", revision: "r1" } },
 		};
 		const { container } = render(
-			<SprintReviewView flow={FLOW} snap={SNAP} people={new Map()} notes={notes} save={save} />
+			<SprintReviewView flow={FLOW} snap={SNAP} people={new Map()} notes={notes} />
 		);
 		expect(container.querySelector('[data-goal="P-11"]')?.textContent).toContain(
 			"✓ ジャンルで絞れる"
 		);
 		expect(container.querySelector('[data-goal="P-15"]')).toBeNull();
 		expect(screen.getByText(/作り物の理由/)).toBeTruthy();
-		const box = screen.getByRole("textbox", { name: "良かったこと" }) as HTMLTextAreaElement;
-		fireEvent.blur(box);
-		expect(save).not.toHaveBeenCalled();
-		box.value = "作り物の反省";
-		fireEvent.blur(box);
-		expect(save).toHaveBeenCalledWith("good", "作り物の反省");
-		expect(screen.getByRole("button", { name: "スライド用にコピー" })).toBeTruthy();
-	});
-
-	it("shows the reflection as text to someone who can't write", () => {
-		const notes = { canWrite: false, notes: { change: { text: "作り物の次", revision: "r2" } } };
-		const { container } = render(
-			<SprintReviewView flow={FLOW} snap={SNAP} people={new Map()} notes={notes} save={vi.fn()} />
-		);
 		expect(container.querySelectorAll("textarea")).toHaveLength(0);
-		expect(screen.getByText("作り物の次")).toBeTruthy();
+		expect(screen.getByRole("button", { name: "スライド用にコピー" })).toBeTruthy();
 	});
 });

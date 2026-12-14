@@ -62,31 +62,50 @@ const SEGMENT_COLORS = [
 ];
 const fmt = (n: number) => String(Math.round(n * 10) / 10);
 
-export function Velocity({ v, current }: { v: SchoolFlow["velocity"]; current: number }) {
+export function Velocity({
+	v,
+	current,
+	large = false,
+}: {
+	v: SchoolFlow["velocity"];
+	current: number;
+	/** Taller bars and bigger numbers (the review's first screen, read off a projector). */
+	large?: boolean;
+}) {
 	const shown = v.sprints.filter((s) => s.ended || s.sprint === current).slice(-6);
 	const max = Math.max(1, ...shown.map((s) => s.points), v.average ?? 0);
-	const BAR = 120;
+	const BAR = large ? 200 : 120;
+	const num = large ? "text-base" : "text-[0.7rem]";
+	const tick = large ? "text-sm" : "text-[0.65rem]";
 	return (
 		<div>
-			<div class="relative flex items-end gap-2" style={{ height: `${BAR + 32}px` }}>
+			<div class="relative flex items-end gap-2" style={{ height: `${BAR + (large ? 48 : 32)}px` }}>
 				{v.average !== null && (
 					<div
 						class="absolute left-0 right-0 border-t border-dashed border-text-muted"
-						style={{ bottom: `${16 + (v.average / max) * BAR}px` }}
+						style={{ bottom: `${(large ? 24 : 16) + (v.average / max) * BAR}px` }}
 					>
-						<span class="absolute right-0 -top-4 text-[0.7rem] text-text-muted">
+						<span
+							class={`absolute right-0 ${large ? "-top-6 text-sm" : "-top-4 text-[0.7rem]"} text-text-muted`}
+						>
 							平均 {fmt(v.average)}
 						</span>
 					</div>
 				)}
 				{shown.map((s) => (
 					<div key={s.sprint} class="flex-1 flex flex-col items-center justify-end min-w-0 h-full">
-						<div class="text-[0.7rem] font-semibold text-text-base mb-1">{fmt(s.points)}</div>
+						<div class={`${num} font-semibold text-text-base mb-1`} data-velocity={s.sprint}>
+							{fmt(s.points)}
+						</div>
 						<div
 							class={`w-full rounded-t ${s.ended ? "bg-status-done opacity-80" : "bg-velocity-bar-bg"}`}
 							style={{ height: `${Math.max((s.points / max) * BAR, 2)}px` }}
 						/>
-						<div class="mt-1 text-[0.65rem] text-text-muted">{s.sprint}</div>
+						<div
+							class={`mt-1 ${tick} ${s.sprint === current ? "text-text-base font-semibold" : "text-text-muted"}`}
+						>
+							{s.sprint}
+						</div>
 					</div>
 				))}
 			</div>

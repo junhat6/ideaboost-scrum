@@ -46,7 +46,7 @@ function useProjectFlowCharts(workspaceSlug: string | undefined, projectId: stri
 	const [error, setError] = useState<string | null>(null);
 
 	useEffect(() => {
-		if (!projectId) {
+		if (projectId === "") {
 			setLoading(false);
 			return;
 		}
@@ -58,9 +58,12 @@ function useProjectFlowCharts(workspaceSlug: string | undefined, projectId: stri
 			until: String(until),
 			granularity: "week",
 		});
-		apiFetch<FlowMetrics>(`/api/projects/${encodeURIComponent(projectId)}/flow-metrics?${query}`, {
-			workspaceSlug,
-		})
+		// Laminar: no project = every project the caller can see (the All Projects Overview).
+		const path =
+			projectId === null
+				? `/api/flow-metrics?${query}`
+				: `/api/projects/${encodeURIComponent(projectId)}/flow-metrics?${query}`;
+		apiFetch<FlowMetrics>(path, { workspaceSlug })
 			.then((data) => setMetrics(data))
 			.catch((e) => setError(String(e)))
 			.finally(() => setLoading(false));
@@ -74,7 +77,8 @@ export default function ProjectFlowCharts({
 	projectId,
 }: {
 	workspaceSlug: string | undefined;
-	projectId: string;
+	/** Laminar: null = the whole workspace (every project the caller can see). */
+	projectId: string | null;
 }) {
 	const { metrics, loading, error } = useProjectFlowCharts(workspaceSlug, projectId);
 
