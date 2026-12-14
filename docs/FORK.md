@@ -129,6 +129,17 @@
 
 学校の島（`SchoolOverview`・`SchoolSprintPanel`・`DailyScrum`）も同じ形にした。足しただけ: `apps/web/src/lib/remembered-state.ts`、`apps/web/src/utils/fresh-islands.ts`、それぞれの試験、`apps/web/src/laminar/tab-revisit.test.tsx`。
 
+## Epics をその場で開く（上流のファイルを書き換えた所）
+
+/epics で Epic の行を押すとその場で開き、中の PBI が並ぶ。PBI を開くとストーリーと残りの本文（デモ手順）と子の Task、Task を開くと本文（完了条件）。手本は今のボードの PBI の画面（ideaboost-whiteboard の #pbi）。Epic の下の issue は本文ごと 1 度に読む（`excludeTypeIds=<epic>&includeBody=1`、プロジェクトで絞る）ので、開くたびには取りに行かない。開いた行は `useRememberedState`（`epics:open:<プロジェクト>`）でタブを移っても残る。行の右の `DEMO-2` のような番号が今までの詳細の画面へのリンク。上流と合わせるときに衝突したら、上流側を取ってから「何を」どおりに足し直す。
+
+| ファイル | 何を | なぜ |
+|---|---|---|
+| `apps/web/src/islands/EpicList.tsx` | 見出しに `Expand all`／`Collapse all`、表に `SP` の列と列の幅（`table-fixed`）、`EpicRow` の題を `TitleCell`（開閉・状態の丸・番号のリンク）に、Children を進みのバーと done/all に（子を読む前はサーバーの rollup）、開いた Epic の下に `ChildRows` | Epic → PBI → Task を画面を移らずに見る |
+| `bundle-budget.json` | `EpicList.js` の基準を 3.95 → 6.16 KiB、最初に読む JS に `story.js`（0.5 KiB、Epics と issue の画面で分け合う）を足す | 開閉の部品と本文の表示の分。上流と合わせて衝突したら上流側を取ってからこの行を足し直す |
+
+足しただけ: `apps/web/src/laminar/epic-tree.tsx`・`epic-tree.test.tsx`。スマホの幅の一覧（カード）は前のまま。
+
 ## 上流の workflow を fork で止めている所
 
 上流のリリース・配布・文書サイトの workflow は、fork では要らず、動くと失敗する（上流の環境や権限を前提にしている）。消さずに、job に `if: github.repository == 'TAJD/projektor'` を付けて動かなくしている。上流と合わせるときに衝突したら、上流側を取ってからこの条件を足し直す。

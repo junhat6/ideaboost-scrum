@@ -1,5 +1,17 @@
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon } from "@heroicons/react/24/outline";
+import { Fragment } from "preact";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import {
+	allOpenable,
+	ChildRows,
+	childrenIndex,
+	Progress,
+	progressOf,
+	TitleCell,
+	type TreeItem,
+	useEpicChildren,
+	useOpenRows,
+} from "../laminar/epic-tree";
 import { ja, jaf } from "../laminar/ja";
 import {
 	currentProject,
@@ -154,6 +166,8 @@ interface EpicListHeaderProps {
 	setFilterDateTo: (v: string | ((prev: string) => string)) => void;
 	epicTypeId: string | null;
 	onOpenCreate: () => void;
+	allOpen: boolean;
+	onToggleAll: (() => void) | null;
 }
 
 function EpicListHeader(props: EpicListHeaderProps) {
@@ -173,11 +187,18 @@ function EpicListHeader(props: EpicListHeaderProps) {
 				setFilterDateTo={props.setFilterDateTo}
 				isSearchActive={false}
 			/>
-			{props.epicTypeId && (
-				<Button variant="primary" size="sm" onClick={props.onOpenCreate}>
-					<PlusIcon className="h-4 w-4" aria-hidden="true" /> New epic
-				</Button>
-			)}
+			<div class="flex items-center gap-2">
+				{props.onToggleAll && (
+					<Button variant="outline" size="sm" onClick={props.onToggleAll}>
+						{props.allOpen ? "Collapse all" : "Expand all"}
+					</Button>
+				)}
+				{props.epicTypeId && (
+					<Button variant="primary" size="sm" onClick={props.onOpenCreate}>
+						<PlusIcon className="h-4 w-4" aria-hidden="true" /> New epic
+					</Button>
+				)}
+			</div>
 		</div>
 	);
 }
@@ -499,6 +520,25 @@ export default function EpicList({ workspaceSlug }: Props) {
 	const filteredEpics = computeFilteredEpics(epics, filterStatuses, filterPriorities);
 	const derivedStatuses = computeDerivedStatuses(epics);
 
+	// Laminar: Epic → PBI → Task opens in place (laminar/epic-tree.tsx).
+	const treeScope = isGlobal ? "*" : settledProjectId(readUrlProjectId());
+	const children = useEpicChildren({
+		scope: treeScope,
+		ready: projectIdReady,
+		epicTypeId,
+		projectId,
+		isGlobal,
+		workspaceSlug,
+	});
+	const index = childrenIndex(children.items);
+	const { open, toggle, setAll } = useOpenRows(treeScope);
+	const openable = allOpenable(
+		filteredEpics.map((e) => e.id),
+		index
+	);
+	const allOpen = openable.length > 0 && openable.every((id) => open.has(id));
+	const toggleAll = () => setAll(allOpen ? [] : openable);
+
 	if (!projectIdReady || loading) return <p aria-live="polite">Loading…</p>;
 	if (error || projectError)
 		return (
@@ -523,6 +563,8 @@ export default function EpicList({ workspaceSlug }: Props) {
 				setFilterDateTo={setFilterDateTo}
 				epicTypeId={epicTypeId}
 				onOpenCreate={openCreate}
+				allOpen={allOpen}
+				onToggleAll={children.loaded && openable.length > 0 ? toggleAll : null}
 			/>
 
 			<EpicsTable
@@ -532,6 +574,9 @@ export default function EpicList({ workspaceSlug }: Props) {
 				sortBy={sortBy}
 				sortDir={sortDir}
 				toggleSort={toggleSort}
+				index={children.loaded ? index : null}
+				open={open}
+				toggle={toggle}
 			/>
 
 			<CreateEpicModal
@@ -559,6 +604,10 @@ interface EpicsTableProps {
 	sortBy: SortKey;
 	sortDir: "asc" | "desc";
 	toggleSort: (key: SortKey) => void;
+	/** Laminar: the issues under the epics by parent, once read (null before). */
+	index: Map<string, TreeItem[]> | null;
+	open: Set<string>;
+	toggle: (id: string) => void;
 }
 
 function EpicsTable({
@@ -568,6 +617,9 @@ function EpicsTable({
 	sortBy,
 	sortDir,
 	toggleSort,
+	index,
+	open,
+	toggle,
 }: EpicsTableProps) {
 	if (epics.length === 0) {
 		return (
@@ -586,25 +638,49 @@ function EpicsTable({
 	return (
 		<>
 			<div class="overflow-x-auto max-sm:hidden">
-				<table class="w-full border-collapse text-sm" aria-label="Epics">
+				<table class="w-full table-fixed border-collapse text-sm" aria-label="Epics">
 					<thead>
 						<tr>
 							<th class={TH_CLASS}>Title</th>
-							{isGlobal && <th class={TH_CLASS}>Project</th>}
-							<th class={TH_CLASS}>Status</th>
+							{isGlobal && <th class={`${TH_CLASS} w-36`}>Project</th>}
+							<th class={`${TH_CLASS} w-36`}>Status</th>
 							<th
-								class={`${TH_CLASS} cursor-pointer select-none hover:text-text-base`}
+								class={`${TH_CLASS} w-28 cursor-pointer select-none hover:text-text-base`}
 								onClick={() => toggleSort("priority")}
 							>
 								Priority{sortIndicator("priority", sortBy, sortDir)}
 							</th>
-							<th class={TH_CLASS}>Children</th>
+							<th class={`${TH_CLASS} w-36`}>Children</th>
+							<th class={`${TH_CLASS} w-24`}>SP</th>
 						</tr>
 					</thead>
 					<tbody>
-						{sorted.map((ep) => (
-							<EpicRow key={ep.id} ep={ep} rollup={ep.rollup} isGlobal={isGlobal} />
-						))}
+						{sorted.map((ep) => {
+							const isOpen = !!index && open.has(ep.id);
+							return (
+								<Fragment key={ep.id}>
+									<EpicRow
+										ep={ep}
+										rollup={ep.rollup}
+										isGlobal={isGlobal}
+										kids={index ? (index.get(ep.id) ?? []) : null}
+										isOpen={isOpen}
+										onToggle={() => toggle(ep.id)}
+									/>
+									{isOpen && index && (
+										<ChildRows
+											parentId={ep.id}
+											depth={1}
+											index={index}
+											open={open}
+											toggle={toggle}
+											cols={isGlobal ? 6 : 5}
+											projectCol={isGlobal}
+										/>
+									)}
+								</Fragment>
+							);
+						})}
 					</tbody>
 				</table>
 			</div>
@@ -651,17 +727,32 @@ interface EpicRowProps {
 	isGlobal: boolean;
 }
 
-function EpicRow({ ep, rollup, isGlobal }: EpicRowProps) {
+function EpicRow({
+	ep,
+	rollup,
+	isGlobal,
+	kids,
+	isOpen,
+	onToggle,
+}: EpicRowProps & { kids: Issue[] | null; isOpen: boolean; onToggle: () => void }) {
 	const statusColor = CATEGORY_COLORS[ep.status_category ?? ""] ?? "var(--text-muted)";
+	// Laminar: the children's progress and SP from the issues read for the tree; before they
+	// arrive, the server's rollup.
+	const p = kids ? progressOf(kids) : null;
+	const done = p ? p.done : (rollup?.done ?? 0);
+	const total = p ? p.total : (rollup?.total ?? 0);
+	const canOpen = !!kids && kids.length > 0;
 	return (
-		<tr class="group">
+		<tr class={`group ${canOpen ? "cursor-pointer" : ""}`} onClick={() => canOpen && onToggle()}>
 			<td class={CELL_CLASS}>
-				<a
-					href={issueUrl(ep.project_key, ep.number, ep.title, ep.id)}
-					class="text-text-base no-underline font-medium hover:underline"
-				>
-					{ep.title}
-				</a>
+				<TitleCell
+					issue={ep}
+					depth={0}
+					canOpen={canOpen}
+					isOpen={isOpen}
+					onToggle={onToggle}
+					share={total ? done / total : undefined}
+				/>
 			</td>
 			{isGlobal && (
 				<td class={CELL_CLASS}>
@@ -679,13 +770,10 @@ function EpicRow({ ep, rollup, isGlobal }: EpicRowProps) {
 				</span>
 			</td>
 			<td class={CELL_CLASS}>
-				{!rollup || rollup.total === 0 ? (
-					<span class="font-mono text-xs text-text-muted">—</span>
-				) : (
-					<span class="text-xs text-text-muted">
-						{rollup.done} done · {rollup.remaining} remaining
-					</span>
-				)}
+				<Progress done={done} total={total} />
+			</td>
+			<td class={`${CELL_CLASS} text-xs text-text-muted tabular-nums whitespace-nowrap`}>
+				{p && p.totalSp > 0 ? `${p.doneSp}/${p.totalSp} SP` : ""}
 			</td>
 		</tr>
 	);
