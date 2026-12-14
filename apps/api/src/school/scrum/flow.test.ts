@@ -477,8 +477,11 @@ describe("the board's history (event op)", () => {
 			)
 				.bind(workspaceId, id, t, field, value)
 				.run();
+		expect(flow.body.corrected).toBe(false);
 		expect((await write({ requestId: rid(), ops: history })).status).toBe(200);
-		const again = (await get("/bot/scrum/flow?sprint=6")).body.points;
+		const after = (await get("/bot/scrum/flow?sprint=6")).body;
+		expect(after.corrected).toBe(true);
+		const again = after.points;
 		expect(again[0]).toMatchObject({ totalHours: 8, remainingHours: 8, tasks: 2 });
 		expect(again[1]).toMatchObject({ totalHours: 6, remainingHours: 0, deferredHours: 2 });
 	});

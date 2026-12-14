@@ -388,10 +388,25 @@ export async function readFlow(ctx: ServiceCtx, raw: unknown, nowMs: number = Da
 			average,
 		},
 		baselineAt: base?.at ?? null,
+		// The sprint's history was put right by hand (source 'fix', see ./events.ts): the days no
+		// longer match the board's own /flow, so the morning sync does not compare them.
+		corrected: await corrected(ctx, sprint.sprint_id),
 		pbis,
 		loose: await loosePrs(ctx, sprint.start, sprint.review),
 		names: await namesOf(ctx),
 	};
+}
+
+async function corrected(ctx: ServiceCtx, sprintId: string) {
+	const row = await ctx.db
+		.prepare(
+			`SELECT 1 AS yes FROM school_events e JOIN issues i ON i.id = e.issue_id
+			 LEFT JOIN issues p ON p.id = i.parent_id
+			 WHERE e.workspace_id = ? AND e.source = 'fix' AND (i.sprint_id = ? OR p.sprint_id = ?) LIMIT 1`
+		)
+		.bind(ctx.workspaceId, sprintId, sprintId)
+		.first<{ yes: number }>();
+	return !!row;
 }
 
 /**
