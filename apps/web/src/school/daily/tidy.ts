@@ -107,6 +107,22 @@ export function createTidy(deps: TidyDeps) {
 		stop() {
 			for (const t of turns.values()) clearTimer(t.timer);
 		},
+		/** Lines heard but not yet tidied, by turn (kept in the browser until they are). */
+		pending(): Record<string, string[]> {
+			const out: Record<string, string[]> = {};
+			for (const [k, t] of turns) if (t.lines.length > t.done) out[k] = t.lines.slice(t.done);
+			return out;
+		},
+		/** Leaving the screen: hand over what is not tidied yet (to go in as heard) and tidy no more. */
+		drain(): Record<string, string[]> {
+			const out = this.pending();
+			for (const t of turns.values()) {
+				clearTimer(t.timer);
+				t.done = t.lines.length;
+			}
+			failed = true;
+			return out;
+		},
 	};
 }
 

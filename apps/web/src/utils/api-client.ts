@@ -140,6 +140,8 @@ type ApiFetchOpts = {
 	headers?: Record<string, string>;
 	on401?: "reload" | "throw";
 	retryDeleteOnNetworkError?: boolean;
+	/** Laminar: let the request finish after the page is left (the daily sends what is unsaved). */
+	keepalive?: boolean;
 };
 
 export async function apiFetch<T = unknown>(path: string, opts: ApiFetchOpts = {}): Promise<T> {
@@ -197,6 +199,7 @@ function buildRequestInit(method: string, opts: ApiFetchOpts, isFormData: boolea
 	return {
 		method,
 		credentials: "include",
+		...(opts.keepalive ? { keepalive: true } : {}),
 		headers: {
 			...buildHeaders(opts.workspaceSlug, opts.headers),
 			...(opts.body && !isFormData ? { "Content-Type": "application/json" } : {}),

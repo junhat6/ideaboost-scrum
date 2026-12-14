@@ -61,7 +61,22 @@ class FakeSocket {
 }
 const socket = () => FakeSocket.all[FakeSocket.all.length - 1];
 
+/** This browser's storage, fresh for each test (Node's own localStorage is off here). */
+class MemoryStorage {
+	items = new Map<string, string>();
+	getItem(k: string) {
+		return this.items.get(k) ?? null;
+	}
+	setItem(k: string, v: string) {
+		this.items.set(k, String(v));
+	}
+	removeItem(k: string) {
+		this.items.delete(k);
+	}
+}
+
 beforeEach(() => {
+	vi.stubGlobal("localStorage", new MemoryStorage());
 	FakeSocket.all = [];
 	vi.stubGlobal("WebSocket", FakeSocket);
 	vi.stubGlobal(
@@ -355,5 +370,86 @@ describe("DailyScrum at the end", () => {
 			([u, i]) => String(u).includes("/sheet") && i?.method === "POST"
 		);
 		expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ date: "2026-12-11" });
+	});
+});
+
+describe("DailyScrum when the screen is left and opened again", () => {
+	const json = (v: unknown) =>
+		new Response(JSON.stringify(v), { headers: { "Content-Type": "application/json" } });
+	/** The server: GET gives the day as saved so far; PUT saves (or fails while `down`). */
+	function server(opts: { down?: boolean } = {}) {
+		const saved: DailyView = structuredClone({ ...VIEW, entries: {} });
+		const puts: { url: string; body: Record<string, unknown>; keepalive?: boolean }[] = [];
+		const state = { down: !!opts.down };
+		const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+			if (init?.method === "PUT") {
+				const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+				puts.push({ url: String(url), body, keepalive: init.keepalive });
+				if (state.down) throw new TypeError("offline");
+				const id = decodeURIComponent(String(url).split("/").at(-1) ?? "");
+				const before = saved.entries[id] ?? {
+					yesterday: "",
+					today: "",
+					blockers: "",
+					absent: false,
+					rev: 0,
+					updatedAt: 0,
+				};
+				const e = { ...before, ...(body.fields as object), rev: before.rev + 1 };
+				saved.entries[id] = e;
+				return json(e);
+			}
+			return json(saved);
+		});
+		vi.stubGlobal("fetch", fetchMock);
+		return { saved, puts, state };
+	}
+
+	it("sends what was typed when the page is left, and comes back on the same turn", async () => {
+		const s = server();
+		const first = render(<DailyScrum workspaceSlug="ws" />);
+		fireEvent.click(await screen.findByRole("button", { name: /始める/ }));
+		fireEvent.keyDown(window, { key: "ArrowDown" });
+		expect(speaker()).toBe("アオイ");
+		const today = screen.getAllByRole("textbox")[1] as HTMLTextAreaElement;
+		fireEvent.input(today, { target: { value: "並び替えを作る" } });
+		// Leave before the save's short wait is over (another tab, in the app).
+		first.unmount();
+		await waitFor(() => expect(s.saved.entries.a?.today).toBe("並び替えを作る"));
+		expect(s.puts.at(-1)?.keepalive).toBe(true);
+
+		render(<DailyScrum workspaceSlug="ws" />);
+		await waitFor(() => expect(speaker()).toBe("アオイ"));
+		expect(screen.getByDisplayValue("並び替えを作る")).toBeTruthy();
+		expect(screen.getByRole("timer")).toBeTruthy();
+	});
+
+	it("keeps what could not be sent, says so, and sends it once it can", async () => {
+		const s = server({ down: true });
+		const first = render(<DailyScrum workspaceSlug="ws" />);
+		fireEvent.click(await screen.findByRole("button", { name: /始める/ }));
+		fireEvent.keyDown(window, { key: "ArrowDown" });
+		const today = screen.getAllByRole("textbox")[1] as HTMLTextAreaElement;
+		fireEvent.input(today, { target: { value: "検索を作る" } });
+		fireEvent.blur(today);
+		await waitFor(() =>
+			expect(screen.getByRole("alert").textContent).toContain("保存できていません")
+		);
+		// Closed while offline: the words stay in this browser.
+		first.unmount();
+		expect(s.saved.entries.a).toBeUndefined();
+
+		s.state.down = false;
+		render(<DailyScrum workspaceSlug="ws" />);
+		await waitFor(() => expect(s.saved.entries.a?.today).toBe("検索を作る"));
+		await waitFor(() => expect(screen.getByDisplayValue("検索を作る")).toBeTruthy());
+		expect(screen.queryByRole("alert")).toBeNull();
+	});
+
+	it("shows what is saved for the day before the start", async () => {
+		render(<DailyScrum workspaceSlug="ws" />);
+		await screen.findByRole("button", { name: /始める/ });
+		expect(screen.getByRole("table")).toBeTruthy();
+		expect(screen.getByText("一覧を作った")).toBeTruthy();
 	});
 });
