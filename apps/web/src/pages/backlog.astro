@@ -1,0 +1,10 @@
+---
+// fork: the school product backlog (apps/web/src/school/backlog), put in order by dragging.
+import Base from '../layouts/Base.astro';
+import Backlog from '../school/backlog/Backlog';
+
+const workspaceSlug = import.meta.env.PUBLIC_WORKSPACE_SLUG as string | undefined;
+---
+<Base title="Backlog — Laminar">
+  <Backlog client:load workspaceSlug={workspaceSlug} />
+</Base>

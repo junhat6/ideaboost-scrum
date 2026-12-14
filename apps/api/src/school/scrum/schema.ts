@@ -108,6 +108,20 @@ const OrderOp = z
 	.object({ op: z.literal("order"), sprint: SprintNumber, pbis: z.array(Ref).min(1).max(200) })
 	.strict();
 
+// Laminar's own order of PBIs (the backlog screen's drag). The PBIs keep the rank slots they hold,
+// in the new order, so PBIs not named keep their place. Once used, Laminar owns the order and the
+// board's `order` op no longer moves it (docs/SCHOOL-SCRUM.md).
+const RankOp = z
+	.object({
+		op: z.literal("rank"),
+		pbis: z
+			.array(z.union([Ref, z.number().int().min(1)]))
+			.min(1)
+			.max(500)
+			.meta({ description: "The PBIs in their new order: ref, or the issue number" }),
+	})
+	.strict();
+
 // No `replace`: the first values of a sprint are never overwritten (unlike the board's op).
 const BaselineOp = z.object({ op: z.literal("baseline"), sprint: SprintNumber }).strict();
 
@@ -252,6 +266,7 @@ export const ScrumOpSchema = z.discriminatedUnion("op", [
 	CloseOp,
 	ReopenOp,
 	OrderOp,
+	RankOp,
 	BaselineOp,
 	DaysOp,
 	EventOp,
@@ -291,7 +306,7 @@ export const ScrumWriteSchema = z.object({
 		}),
 	ops: z.array(z.unknown()).min(1).max(200).meta({
 		description:
-			"Ops applied all-or-nothing: sprint, pbi, task, close, reopen, order, baseline, days, event, plan, unplan, pr, person, unperson, epics, carry, style, unstyle (docs/SCHOOL-SCRUM.md)",
+			"Ops applied all-or-nothing: sprint, pbi, task, close, reopen, order, rank, baseline, days, event, plan, unplan, pr, person, unperson, epics, carry, style, unstyle (docs/SCHOOL-SCRUM.md)",
 	}),
 	read: ScrumReadSchema.optional().meta({ description: "Also return the record after writing" }),
 });

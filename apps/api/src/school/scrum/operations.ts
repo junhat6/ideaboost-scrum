@@ -94,7 +94,8 @@ export const schoolScrumOperations = [
 			"Write the school scrum record all-or-nothing. ops: sprint {number,title?,start?,review?,goal?}, " +
 			"pbi {ref|id, sprint?, title?, body?, points?, status?, assignees?, genre?, size?, weights?, revision?}, " +
 			"task {ref|id, pbi, sprint?, title?, body?, estimate?, status?, assignees?, revision?}, " +
-			"close {ref|id, reason?}, reopen {ref|id}, order {sprint, pbis:[ref]}, baseline {sprint}, " +
+			"close {ref|id, reason?}, reopen {ref|id}, order {sprint, pbis:[ref]} (the board's order; a no-op once rank was used), " +
+			"rank {pbis:[ref|number]} (Laminar's own order: the PBIs named take the rank slots they hold, in this order; from then on Laminar owns the order), baseline {sprint}, " +
 			"days {days:[{date, school, event?}]} (the school calendar), " +
 			"event {seq, at(ms), actor?, ref, sprint?, field, old?, new?} (one event of the board's history; same seq stored once), " +
 			"plan {ref, lane, title, date | start+end}, unplan {ref}, " +

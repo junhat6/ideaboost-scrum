@@ -218,6 +218,9 @@ export function SchoolSprintView({ flow }: { flow: SchoolFlow }) {
 						>
 							レビュー用
 						</a>
+						<a href="/backlog" class="text-sm text-accent no-underline hover:underline">
+							Backlog
+						</a>
 					</div>
 					<Burndown days={flow.days} />
 				</div>

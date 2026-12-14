@@ -20,6 +20,13 @@ ideaboost-whiteboard の `/bot/scrum` と同じ形の口。`POST /bot/scrum`（=
 - ワークスペースごとに 1 本ずつ書く（30 秒で外れるロック、重なれば `busy`）。
 - revision は issue の `updated_at`（秒）なので、同じ秒の 2 回目の変更は競合として見えない。
 
+## PBI の並び（order と rank）
+- `GET` の `pbis` は `school_items.rank` の順（無ければ番号の順で後ろ）。
+- 今のボードの並びは `{op:"order", sprint, pbis:[ref]}` で 1..n の rank にする（毎朝の同期 `scrum:sync-laminar` が送る）。
+- Laminar の Backlog の画面（`/backlog`）でドラッグやキーボードで並べると `{op:"rank", pbis:[ref か番号]}` を送る。名指した PBI は、今持っている rank の席を新しい順に座り直す（rank が無い PBI は、ある PBI の後ろの席）。名指していない PBI（今の Sprint の PBI など）は動かない。
+- `rank` を一度使うと、その workspace の並びは Laminar の物になる（`school_rank_owner` に行が入る）。それからは `order` は受けて何も変えない（結果の `changed` が空）。同期の並び直しで元に戻らないため。`GET` の `order` が `"laminar"` になり（それまでは `"board"`）、同期はそれを見て `order` を送らない。
+- 戻し方（並びを今のボードに返す）：D1 で `DELETE FROM school_rank_owner WHERE workspace_id = '<id>'`。次の `order` から、またボードの並びになる。
+
 ## 重み（貢献の割合）
 - PBI の op に `weights: [{login, share}]`。6 人まで・login は重ならない・share の合計は 100（±0.01）。`null` か `[]` で消す。
 - 今の値は `school_weights.weights`、最初に付けた値は `school_weights.first`（上書きしない）。
