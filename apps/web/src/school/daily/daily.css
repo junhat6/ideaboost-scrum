@@ -53,6 +53,13 @@
 	border-radius: var(--radius-full);
 	background: var(--sprint-notice-bg);
 }
+.sd-unsaved {
+	font-size: 0.8125rem;
+	color: var(--color-danger, #b42318);
+}
+.sd-ready > .sd-table {
+	max-width: 72rem;
+}
 .sd-muted {
 	color: var(--text-muted);
 }

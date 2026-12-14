@@ -96,3 +96,26 @@ describe("tidy", () => {
 		expect(addItems("一", [])).toBe("一");
 	});
 });
+
+describe("tidy when the screen is left", () => {
+	it("hands over the lines not tidied yet, and tidies no more", async () => {
+		const timers: (() => void)[] = [];
+		const runs: string[] = [];
+		const t = createTidy({
+			run: async (key) => {
+				runs.push(key);
+			},
+			fail: () => {},
+			setTimer: (fn) => timers.push(fn),
+			clearTimer: () => {},
+		});
+		t.add("a", "昨日は一覧");
+		t.add("general", "連絡");
+		expect(t.pending()).toEqual({ a: ["昨日は一覧"], general: ["連絡"] });
+		expect(t.drain()).toEqual({ a: ["昨日は一覧"], general: ["連絡"] });
+		expect(t.pending()).toEqual({});
+		for (const fn of timers) fn();
+		await Promise.resolve();
+		expect(runs).toEqual([]);
+	});
+});

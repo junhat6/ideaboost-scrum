@@ -7,6 +7,16 @@ import { useRememberedState } from "../../lib/remembered-state";
 import { ApiError, apiFetch } from "../../utils/api-client";
 import "./daily.css";
 import { cueAction } from "./cues";
+import {
+	addLine,
+	addRaw,
+	afterSave,
+	keepKey,
+	liveRun,
+	localStore,
+	readKept,
+	writeKept,
+} from "./keep";
 import { BEAT_MS, connectLive, type LiveMessage, tabId } from "./live";
 import {
 	clock,
@@ -26,7 +36,6 @@ import {
 	TEACHER,
 	TURN_GUIDE_MS,
 } from "./model";
-import { routeSegments } from "./phrases.js";
 import { putInSheet } from "./sheet";
 import { activityText, addItems, createTidy } from "./tidy";
 import { startVoice, type VoiceState } from "./voice";
@@ -34,6 +43,8 @@ import { startVoice, type VoiceState } from "./voice";
 const END = "end";
 type NotePhase = "general" | "teacher";
 type Fields = Record<Field, string>;
+/** A save that did not reach the server is sent again this often (and when the connection is back). */
+const SAVE_RETRY_MS = 5000;
 const EMPTY: Fields = { yesterday: "", today: "", blockers: "" };
 /** The AI is used only on today's daily, by someone who can write. */
 const aiOn = (v: DailyView | null) => !!v?.features?.ai && v.canWrite && v.date === v.today;
@@ -121,11 +132,72 @@ export default function DailyScrum({ workspaceSlug }: Props) {
 	};
 	const captionLines = useRef<string[]>([]);
 	const [sheet, setSheet] = useState<{ busy: boolean; text: string }>({ busy: false, text: "" });
+	// A save that did not reach the server: said on screen, kept in this browser, sent again.
+	const [saveFailed, setSaveFailed] = useState(false);
+	const [retry, setRetry] = useState(0);
+	const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const [loadedDate, setLoadedDate] = useState<string | null>(null);
+	const restoredFor = useRef<string | null>(null);
+	const startedRef = useRef<number | null>(null);
+	startedRef.current = startedAt;
+	const lapsRef = useRef(laps);
+	lapsRef.current = laps;
+	/** Write the unsaved part and the running daily to this browser (keep.ts), after it was read back. */
+	const keep = useRef(() => {});
+	keep.current = () => {
+		const v = viewRef.current;
+		if (!v || restoredFor.current !== v.date) return;
+		const p = phaseRef.current;
+		const started = startedRef.current;
+		writeKept(localStore(), keepKey(workspaceSlug, v.date), {
+			drafts: draftsRef.current,
+			notes: noteDraftsRef.current,
+			heard: tidy.current?.pending() ?? {},
+			run:
+				p === null || started === null
+					? null
+					: {
+							phase: p,
+							startedAt: started,
+							laps: lapsRef.current,
+							host: amHost.current,
+							tab: tab.current,
+							session: session.current,
+							at: Date.now(),
+						},
+		});
+	};
+	/** Heard lines that never reached the fields, put in as said (leaving, or coming back). */
+	const withHeard = (
+		v: DailyView,
+		heard: Record<string, string[]>,
+		drafts: Record<string, Partial<Fields>>,
+		notes: Partial<Record<NotePhase, string>>
+	) => {
+		const d = { ...drafts };
+		const n = { ...notes };
+		for (const [key, lines] of Object.entries(heard)) {
+			if (key === GENERAL || key === TEACHER) {
+				const k = key as NotePhase;
+				for (const line of lines) n[k] = addLine(n[k] ?? v.notes[k].body, line);
+			} else if (v.members.some((m) => m.userId === key)) {
+				let routed: Field | null = null;
+				for (const line of lines) {
+					const r = addRaw(d[key] ?? {}, v.entries[key], line, routed);
+					d[key] = r.draft;
+					routed = r.routed;
+				}
+			}
+		}
+		return { drafts: d, notes: n };
+	};
 
 	const load = useCallback(async () => {
 		try {
 			const q = date ? `?date=${date}` : "";
-			setView(await apiFetch<DailyView>(`/api/school/daily${q}`, { workspaceSlug }));
+			const v = await apiFetch<DailyView>(`/api/school/daily${q}`, { workspaceSlug });
+			setView(v);
+			setLoadedDate(v.date);
 			setError(null);
 		} catch (e) {
 			setError(e instanceof Error ? e.message : String(e));
@@ -166,25 +238,13 @@ export default function DailyScrum({ workspaceSlug }: Props) {
 		if (!text || !v?.canWrite || key === END) return;
 		if (key === GENERAL || key === TEACHER) {
 			const k = key as NotePhase;
-			setNoteDrafts((d) => {
-				const cur = d[k] ?? v.notes[k].body;
-				return { ...d, [k]: cur ? `${cur}\n${text}` : text };
-			});
+			setNoteDrafts((d) => ({ ...d, [k]: addLine(d[k] ?? v.notes[k].body, text) }));
 			return;
 		}
-		const parts = routeSegments(text, routedField.current) as {
-			field: Field | null;
-			text: string;
-		}[];
 		setDrafts((d) => {
-			const next = { ...d[key] };
-			for (const part of parts) {
-				if (!part.field) continue;
-				routedField.current = part.field;
-				const cur = next[part.field] ?? v.entries[key]?.[part.field] ?? "";
-				next[part.field] = cur ? `${cur}\n${part.text}` : part.text;
-			}
-			return { ...d, [key]: next };
+			const r = addRaw(d[key] ?? {}, v.entries[key], text, routedField.current);
+			routedField.current = r.routed;
+			return { ...d, [key]: r.draft };
 		});
 	}, []);
 	const fieldsOf = (key: string): Fields => {
@@ -205,6 +265,7 @@ export default function DailyScrum({ workspaceSlug }: Props) {
 				if (key !== GENERAL && key !== TEACHER && !(key in kept.current))
 					kept.current[key] = fieldsOf(key);
 				tidy.current.add(key, text);
+				keep.current();
 				return;
 			}
 			placeRaw(key, text);
@@ -316,6 +377,18 @@ export default function DailyScrum({ workspaceSlug }: Props) {
 		voice.current = null;
 	}, []);
 	useEffect(() => stopListening, [stopListening]);
+	/** The microphone again after coming back; a reloaded page waits for the first touch or key to open it. */
+	const listenAgain = () => {
+		const ua = (navigator as { userActivation?: { hasBeenActive: boolean } }).userActivation;
+		if (!ua || ua.hasBeenActive) return startListening();
+		const once = () => {
+			window.removeEventListener("pointerdown", once, true);
+			window.removeEventListener("keydown", once, true);
+			if (amHost.current && phaseRef.current && phaseRef.current !== END) startListening();
+		};
+		window.addEventListener("pointerdown", once, true);
+		window.addEventListener("keydown", once, true);
+	};
 
 	const start = useCallback(() => {
 		const v = viewRef.current;
@@ -510,12 +583,26 @@ export default function DailyScrum({ workspaceSlug }: Props) {
 		};
 	}, [phase, go, jump, start]);
 
+	const markSaved = () => {
+		if (retryTimer.current) clearTimeout(retryTimer.current);
+		retryTimer.current = null;
+		setSaveFailed(false);
+	};
+	const markFailed = () => {
+		setSaveFailed(true);
+		if (retryTimer.current) return;
+		retryTimer.current = setTimeout(() => {
+			retryTimer.current = null;
+			setRetry((n) => n + 1);
+		}, SAVE_RETRY_MS);
+	};
 	const save = useCallback(
 		async (userId: string) => {
 			if (!view) return;
 			const fields = drafts[userId];
 			if (!fields) return;
 			const entry = view.entries[userId];
+			clearTimeout(saveTimer.current[userId]);
 			try {
 				const saved = await apiFetch<DailyEntry>(
 					`/api/school/daily/entries/${view.date}/${encodeURIComponent(userId)}`,
@@ -527,13 +614,16 @@ export default function DailyScrum({ workspaceSlug }: Props) {
 				);
 				setView((v) => (v ? { ...v, entries: { ...v.entries, [userId]: saved } } : v));
 				setDrafts((d) => {
-					const { [userId]: _, ...rest } = d;
-					return rest;
+					// Words that came in while this save was on its way stay, and go in the next one.
+					const { [userId]: cur, ...rest } = d;
+					const left = afterSave(cur, fields);
+					return left ? { ...rest, [userId]: left } : rest;
 				});
+				markSaved();
 			} catch (e) {
 				// Another screen saved first: take theirs, keep our draft on top, and try again on the next edit.
 				if (e instanceof ApiError && e.status === 409) await load();
-				else setError(e instanceof Error ? e.message : String(e));
+				else markFailed();
 			}
 		},
 		[view, drafts, workspaceSlug, load]
@@ -542,6 +632,7 @@ export default function DailyScrum({ workspaceSlug }: Props) {
 		async (key: NotePhase) => {
 			const body = noteDrafts[key];
 			if (!view || body === undefined) return;
+			clearTimeout(noteTimer.current[key]);
 			try {
 				const saved = await apiFetch<{ body: string; rev: number }>(
 					`/api/school/daily/notes/${view.date}/${key}`,
@@ -549,12 +640,13 @@ export default function DailyScrum({ workspaceSlug }: Props) {
 				);
 				setView((v) => (v ? { ...v, notes: { ...v.notes, [key]: saved } } : v));
 				setNoteDrafts((d) => {
-					const { [key]: _, ...rest } = d;
-					return rest;
+					const { [key]: cur, ...rest } = d;
+					return cur === undefined || cur === body ? rest : d;
 				});
+				markSaved();
 			} catch (e) {
 				if (e instanceof ApiError && e.status === 409) await load();
-				else setError(e instanceof Error ? e.message : String(e));
+				else markFailed();
 			}
 		},
 		[view, noteDrafts, workspaceSlug, load]
@@ -572,14 +664,113 @@ export default function DailyScrum({ workspaceSlug }: Props) {
 			clearTimeout(saveTimer.current[userId]);
 			saveTimer.current[userId] = setTimeout(() => void save(userId), 800);
 		}
-	}, [drafts, save]);
+	}, [drafts, save, retry]);
 	useEffect(() => {
 		// Notes filled from speech save the same way.
 		for (const key of Object.keys(noteDrafts)) {
 			clearTimeout(noteTimer.current[key]);
 			noteTimer.current[key] = setTimeout(() => void saveNote(key as NotePhase), 800);
 		}
-	}, [noteDrafts, saveNote]);
+	}, [noteDrafts, saveNote, retry]);
+	useEffect(() => keep.current(), [drafts, noteDrafts, phase, startedAt, laps, view?.date]);
+	// Coming back (another tab, a reload, a closed tab, a lost connection): once the day is read from
+	// the server, take up what this browser kept that the server does not have, and the running daily.
+	useEffect(() => {
+		const v = viewRef.current;
+		if (!v || loadedDate !== v.date || restoredFor.current === v.date) return;
+		restoredFor.current = v.date;
+		const k = readKept(localStore(), keepKey(workspaceSlug, v.date));
+		const drafts: Record<string, Partial<Fields>> = {};
+		for (const [id, d] of Object.entries(k.drafts)) {
+			const e = v.entries[id];
+			const left = afterSave<Field>(
+				d,
+				e ? { yesterday: e.yesterday, today: e.today, blockers: e.blockers } : {}
+			);
+			if (left && v.members.some((m) => m.userId === id)) drafts[id] = left;
+		}
+		const notes: Partial<Record<NotePhase, string>> = {};
+		for (const [ph, body] of Object.entries(k.notes) as [NotePhase, string][])
+			if (v.notes[ph] && body !== v.notes[ph].body) notes[ph] = body;
+		const back = withHeard(v, k.heard, drafts, notes);
+		if (Object.keys(back.drafts).length) setDrafts((d) => ({ ...back.drafts, ...d }));
+		if (Object.keys(back.notes).length) setNoteDrafts((n) => ({ ...back.notes, ...n }));
+		const run = liveRun(k.run, Date.now());
+		if (run && phaseRef.current === null) {
+			const t = Date.now();
+			setStartedAt(run.startedAt);
+			setNow(t);
+			setLaps(run.laps);
+			lapStart.current = t;
+			phaseRef.current = run.phase;
+			setPhase(run.phase);
+			if (run.host && run.phase !== END && v.canWrite && v.date === v.today) {
+				// This screen ran the daily: take the seat again (same tab, same classroom-mic session).
+				tab.current = run.tab || tab.current;
+				session.current = run.session;
+				amHost.current = true;
+				live.current?.send({
+					t: "claim",
+					phase: run.phase,
+					tab: tab.current,
+					...(session.current ? { listen: session.current, terms: terms30() } : {}),
+				});
+				if (session.current) setVoiceState("connecting");
+				else listenAgain();
+			}
+		}
+		keep.current();
+	}, [loadedDate, workspaceSlug]);
+	// Leaving (another tab, closing, reloading): what was heard but not tidied goes in as said, and
+	// every unsaved part is kept here and sent with a request that outlives the page.
+	useEffect(() => {
+		const leave = () => {
+			const v = viewRef.current;
+			if (!v || restoredFor.current !== v.date) return;
+			const out = withHeard(
+				v,
+				tidy.current?.drain() ?? {},
+				draftsRef.current,
+				noteDraftsRef.current
+			);
+			draftsRef.current = out.drafts;
+			noteDraftsRef.current = out.notes;
+			keep.current();
+			if (!v.canWrite) return;
+			for (const t of [...Object.values(saveTimer.current), ...Object.values(noteTimer.current)])
+				clearTimeout(t);
+			for (const [id, fields] of Object.entries(out.drafts))
+				void apiFetch(`/api/school/daily/entries/${v.date}/${encodeURIComponent(id)}`, {
+					workspaceSlug,
+					method: "PUT",
+					body: { rev: v.entries[id]?.rev ?? 0, fields },
+					keepalive: true,
+					on401: "throw",
+				}).catch(() => {});
+			for (const [ph, body] of Object.entries(out.notes) as [NotePhase, string][])
+				void apiFetch(`/api/school/daily/notes/${v.date}/${ph}`, {
+					workspaceSlug,
+					method: "PUT",
+					body: { rev: v.notes[ph].rev, body },
+					keepalive: true,
+					on401: "throw",
+				}).catch(() => {});
+		};
+		const hidden = () => {
+			if (document.visibilityState === "hidden") keep.current();
+		};
+		const online = () => setRetry((n) => n + 1);
+		window.addEventListener("pagehide", leave);
+		document.addEventListener("visibilitychange", hidden);
+		window.addEventListener("online", online);
+		return () => {
+			window.removeEventListener("pagehide", leave);
+			document.removeEventListener("visibilitychange", hidden);
+			window.removeEventListener("online", online);
+			if (retryTimer.current) clearTimeout(retryTimer.current);
+			leave();
+		};
+	}, [workspaceSlug]);
 	useEffect(() => {
 		// A draft from the AI for the speaker whose fields are still empty, shown as the placeholders.
 		const v = viewRef.current;
@@ -649,6 +840,11 @@ export default function DailyScrum({ workspaceSlug }: Props) {
 				) : null}
 				<span class="sd-date">{dayLabel(view.date)}</span>
 				{view.event && <span class="sd-event">{view.event}</span>}
+				{saveFailed && (
+					<span class="sd-unsaved" role="alert">
+						保存できていません。つながり次第送り直します
+					</span>
+				)}
 			</div>
 			{startedAt !== null && (
 				<div class="sd-clock" role="timer">
@@ -668,6 +864,48 @@ export default function DailyScrum({ workspaceSlug }: Props) {
 		</header>
 	);
 
+	const table = (
+		<table class="sd-table">
+			<thead>
+				<tr>
+					<th scope="col" />
+					{FIELDS.map(([, label]) => (
+						<th scope="col" key={label}>
+							{label}
+						</th>
+					))}
+					<th scope="col" class="sd-num" />
+				</tr>
+			</thead>
+			<tbody>
+				{members.map((m) => (
+					<tr key={m.userId}>
+						<th scope="row">
+							<Avatar member={m} size="sm" />
+							<span>{m.name}</span>
+						</th>
+						{absent.has(m.userId) ? (
+							<td colSpan={3} class="sd-muted">
+								欠席
+							</td>
+						) : (
+							FIELDS.map(([f]) => <td key={f}>{fieldValue(m.userId, f)}</td>)
+						)}
+						<td class="sd-num">{laps[m.userId] ? clock(laps[m.userId]) : ""}</td>
+					</tr>
+				))}
+			</tbody>
+		</table>
+	);
+	/** Something is saved for the day (shown before the start, so coming back shows it is kept). */
+	const anySaved =
+		!!view.notes.general.body ||
+		!!view.notes.teacher.body ||
+		members.some((m) => {
+			const e = view.entries[m.userId];
+			return !!e && (e.absent || !!(e.yesterday || e.today || e.blockers));
+		});
+
 	if (phase === null) {
 		return (
 			<div class="sd-root">
@@ -685,6 +923,7 @@ export default function DailyScrum({ workspaceSlug }: Props) {
 							</li>
 						))}
 					</ol>
+					{anySaved && table}
 				</section>
 			</div>
 		);
@@ -751,37 +990,7 @@ export default function DailyScrum({ workspaceSlug }: Props) {
 			<div class="sd-root">
 				{head}
 				<section class="sd-summary">
-					<table class="sd-table">
-						<thead>
-							<tr>
-								<th scope="col" />
-								{FIELDS.map(([, label]) => (
-									<th scope="col" key={label}>
-										{label}
-									</th>
-								))}
-								<th scope="col" class="sd-num" />
-							</tr>
-						</thead>
-						<tbody>
-							{members.map((m) => (
-								<tr key={m.userId}>
-									<th scope="row">
-										<Avatar member={m} size="sm" />
-										<span>{m.name}</span>
-									</th>
-									{absent.has(m.userId) ? (
-										<td colSpan={3} class="sd-muted">
-											欠席
-										</td>
-									) : (
-										FIELDS.map(([f]) => <td key={f}>{fieldValue(m.userId, f)}</td>)
-									)}
-									<td class="sd-num">{laps[m.userId] ? clock(laps[m.userId]) : ""}</td>
-								</tr>
-							))}
-						</tbody>
-					</table>
+					{table}
 					{view.notes.teacher.body && <p class="sd-note">{view.notes.teacher.body}</p>}
 					{view.features?.sheet && view.canWrite && (
 						<p class="sd-sheet">
