@@ -1,6 +1,7 @@
 // Switching speakers by voice (fork-only). Wraps phrases.js's voiceCue with the screen's
 // rules: weak cues (a bare name, "以上です") wait for committed text and are ignored right
-// after a switch, so a stray word never bounces the turn around.
+// after a switch, so a stray word never bounces the turn around. A bare name right after moving on
+// to the next turn still counts: that is the facilitator choosing who goes next ("以上です" → "次、ユイ").
 import type { DailyMember } from "./model";
 import { voiceCue } from "./phrases.js";
 
@@ -22,7 +23,8 @@ export function cueAction(
 	members: DailyMember[],
 	current: string | null,
 	lastSwitchAt: number,
-	now: number
+	now: number,
+	afterAdvance = false
 ): CueAction | null {
 	const cue = voiceCue(
 		text,
@@ -36,7 +38,8 @@ export function cueAction(
 		rest: string;
 	} | null;
 	if (!cue) return null;
-	if (cue.weak && (!final || now - lastSwitchAt < WEAK_COOLDOWN_MS)) return null;
+	const cooling = now - lastSwitchAt < WEAK_COOLDOWN_MS && !(afterAdvance && !cue.advance);
+	if (cue.weak && (!final || cooling)) return null;
 	const to = cue.advance ? "next" : cue.login;
 	return { to: to === current ? null : to, before: cue.before, rest: cue.rest };
 }

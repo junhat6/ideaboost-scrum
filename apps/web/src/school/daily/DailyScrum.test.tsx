@@ -1,7 +1,7 @@
 // The daily screen with a stubbed /api/school/daily (made-up people only).
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/preact";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import DailyScrum, { CAPTION_EVENT } from "./DailyScrum";
+import DailyScrum, { CAPTION_EVENT, MIC_WAIT_MS } from "./DailyScrum";
 import type { DailyView } from "./model";
 
 const member = (userId: string, name: string) => ({
@@ -301,6 +301,7 @@ describe("DailyScrum in the live room", () => {
 		expect(claim?.terms).toEqual(["アオイ", "ハルト", "ミナ"]);
 		socket().room({ t: "mic", mic: { state: "listening", session: claim?.listen } });
 		await waitFor(() => expect(screen.getByRole("status", { name: "聞き取り中" })).toBeTruthy());
+		expect(screen.getByRole("img", { name: "教室のマイク" })).toBeTruthy();
 		fireEvent.keyDown(window, { key: "ArrowDown" });
 		expect(socket().sent.at(-1)).toEqual({ t: "phase", phase: "a" });
 		socket().room({
@@ -321,6 +322,70 @@ describe("DailyScrum in the live room", () => {
 		socket().room({ t: "heard", kind: "commit", text: "今日やることは別の回", session: "other" });
 		for (let i = 0; i < 4; i++) fireEvent.keyDown(window, { key: "PageDown" });
 		expect(socket().sent.at(-1)).toEqual({ t: "release", phase: "end" });
+	});
+
+	it("hears on this device when the classroom mic does not start listening", async () => {
+		render(<DailyScrum workspaceSlug="ws" />);
+		await screen.findByText("Sprint 3");
+		await waitFor(() => expect(socket()).toBeTruthy());
+		socket().room({ t: "hello", you: "me", host: null, mic: { state: "idle" } });
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		try {
+			fireEvent.click(screen.getByRole("button", { name: /始める/ }));
+			const claim = socket().sent.find((m) => m.t === "claim");
+			expect(claim?.listen).toBeTruthy();
+			expect(screen.getByRole("img", { name: "教室のマイク" })).toBeTruthy();
+			vi.advanceTimersByTime(MIC_WAIT_MS);
+		} finally {
+			vi.useRealTimers();
+		}
+		const again = socket()
+			.sent.filter((m) => m.t === "claim")
+			.at(-1);
+		expect(again?.listen).toBeUndefined();
+		await waitFor(() => expect(screen.getByRole("img", { name: "この端末のマイク" })).toBeTruthy());
+	});
+
+	it("hears on this device when the classroom mic is done with this screen's session", async () => {
+		render(<DailyScrum workspaceSlug="ws" />);
+		await screen.findByText("Sprint 3");
+		await waitFor(() => expect(socket()).toBeTruthy());
+		socket().room({ t: "hello", you: "me", host: null, mic: { state: "idle" } });
+		fireEvent.click(screen.getByRole("button", { name: /始める/ }));
+		const claim = socket().sent.find((m) => m.t === "claim");
+		socket().room({ t: "mic", mic: { state: "listening", session: claim?.listen } });
+		await waitFor(() => expect(screen.getByRole("status", { name: "聞き取り中" })).toBeTruthy());
+		socket().room({ t: "mic", mic: { state: "idle", session: claim?.listen } });
+		await waitFor(() => expect(screen.getByRole("img", { name: "この端末のマイク" })).toBeTruthy());
+		expect(
+			socket()
+				.sent.filter((m) => m.t === "claim")
+				.at(-1)?.listen
+		).toBeUndefined();
+	});
+
+	it("asks the classroom mic again with a new session after the page is reloaded", async () => {
+		const first = render(<DailyScrum workspaceSlug="ws" />);
+		await screen.findByText("Sprint 3");
+		await waitFor(() => expect(socket()).toBeTruthy());
+		socket().room({ t: "hello", you: "me", host: null, mic: { state: "idle" } });
+		fireEvent.click(screen.getByRole("button", { name: /始める/ }));
+		const before = socket().sent.find((m) => m.t === "claim")?.listen;
+		expect(before).toBeTruthy();
+		first.unmount();
+
+		render(<DailyScrum workspaceSlug="ws" />);
+		await waitFor(() => expect(screen.getByRole("timer")).toBeTruthy());
+		socket().room({
+			t: "hello",
+			you: "me",
+			host: null,
+			mic: { state: "listening", session: before },
+		});
+		await waitFor(() => expect(socket().sent.some((m) => m.t === "claim")).toBe(true));
+		const after = socket().sent.find((m) => m.t === "claim")?.listen;
+		expect(after).toBeTruthy();
+		expect(after).not.toBe(before);
 	});
 });
 
