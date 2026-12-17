@@ -2,6 +2,7 @@
 // from the voice module, the microphone); the turns go general → each member → teacher;
 // each member's yesterday / today / blockers sit side by side so all three fit at 100%
 // on a PC. Keys: ↑ ← K PageUp back, ↓ → J PageDown on.
+import { BuildingLibraryIcon, ComputerDesktopIcon } from "@heroicons/react/24/outline";
 import type { JSX } from "preact";
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { useRememberedState } from "../../lib/remembered-state";
@@ -57,6 +58,10 @@ const VOICE_LABEL: Record<VoiceState, string> = {
 	stopped: "",
 	failed: "マイクがつながりません",
 };
+/** Which microphone hears the daily: the classroom's (through the room) or this device's. */
+const SOURCE_LABEL = { room: "教室のマイク", device: "この端末のマイク" } as const;
+/** The classroom mic has this long to start listening; otherwise this device's microphone takes over. */
+export const MIC_WAIT_MS = 10_000;
 /** Events other modules (voice, captions, the classroom mic) use to drive the screen. */
 export const CAPTION_EVENT = "school-daily:caption";
 export const STEP_EVENT = "school-daily:step";
@@ -104,6 +109,8 @@ export default function DailyScrum({ workspaceSlug }: Props) {
 	const routedField = useRef<Field | null>(null);
 	const heard = useRef("");
 	const lastSwitch = useRef(0);
+	/** The last switch moved on to the next turn (a bare name may follow it at once). */
+	const lastAdvance = useRef(false);
 	const switchTo = useRef<(to: string) => void>(() => {});
 	const [drafts, setDrafts] = useState<Record<string, Partial<Record<Field, string>>>>({});
 	const lapStart = useRef<number | null>(null);
@@ -128,6 +135,24 @@ export default function DailyScrum({ workspaceSlug }: Props) {
 	const session = useRef<string | null>(null);
 	const [mic, setMic] = useState<{ state: string; session?: string } | null>(null);
 	const micRef = useRef(mic);
+	const [micSource, setMicSource] = useState<keyof typeof SOURCE_LABEL | null>(null);
+	const micWait = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const toDevice = useRef(() => {});
+	/** Ask the classroom mic to listen for a new session; if it doesn't start soon, use this device's. */
+	const askRoom = () => {
+		const s = tabId();
+		session.current = s;
+		setVoiceState("connecting");
+		setMicSource("room");
+		if (micWait.current) clearTimeout(micWait.current);
+		micWait.current = setTimeout(() => {
+			micWait.current = null;
+			const m = micRef.current;
+			if (session.current === s && !(m?.session === s && m.state === "listening"))
+				toDevice.current();
+		}, MIC_WAIT_MS);
+		return s;
+	};
 	const takeMic = (v: unknown) => {
 		micRef.current = (v as typeof mic) ?? null;
 		setMic(micRef.current);
@@ -340,14 +365,33 @@ export default function DailyScrum({ workspaceSlug }: Props) {
 		relayCaption(t);
 		// A strong cue ("ハルトです", "アオイさんお願いします") switches before the text is committed.
 		const v = viewRef.current;
-		const a = v && cueAction(t, false, v.members, phaseRef.current, lastSwitch.current, Date.now());
+		const a =
+			v &&
+			cueAction(
+				t,
+				false,
+				v.members,
+				phaseRef.current,
+				lastSwitch.current,
+				Date.now(),
+				lastAdvance.current
+			);
 		if (a?.to) switchTo.current(a.to);
 	}, []);
 	const hearCommitted = useCallback(
 		(t: string) => {
 			const v = viewRef.current;
 			const a =
-				v && cueAction(t, true, v.members, phaseRef.current, lastSwitch.current, Date.now());
+				v &&
+				cueAction(
+					t,
+					true,
+					v.members,
+					phaseRef.current,
+					lastSwitch.current,
+					Date.now(),
+					lastAdvance.current
+				);
 			const shown = a ? a.rest : t;
 			if (!a) route(t);
 			else {
@@ -377,6 +421,8 @@ export default function DailyScrum({ workspaceSlug }: Props) {
 	const stopListening = useCallback(() => {
 		voice.current?.stop();
 		voice.current = null;
+		if (micWait.current) clearTimeout(micWait.current);
+		micWait.current = null;
 	}, []);
 	useEffect(() => stopListening, [stopListening]);
 	/** The microphone again after coming back; a reloaded page waits for the first touch or key to open it. */
@@ -390,6 +436,15 @@ export default function DailyScrum({ workspaceSlug }: Props) {
 		};
 		window.addEventListener("pointerdown", once, true);
 		window.addEventListener("keydown", once, true);
+	};
+	toDevice.current = () => {
+		if (micWait.current) clearTimeout(micWait.current);
+		micWait.current = null;
+		session.current = null;
+		setMicSource("device");
+		if (amHost.current)
+			live.current?.send({ t: "claim", phase: phaseRef.current ?? GENERAL, tab: tab.current });
+		listenAgain();
 	};
 
 	const start = useCallback(() => {
@@ -406,10 +461,11 @@ export default function DailyScrum({ workspaceSlug }: Props) {
 		}
 		// The classroom mic, when it is in the room, listens instead of this screen's microphone.
 		const m = micRef.current;
-		if (m && m.state !== "error" && v?.canWrite && live.current) {
-			session.current = tabId();
-			setVoiceState("connecting");
-		} else startListening();
+		if (m && m.state !== "error" && v?.canWrite && live.current) askRoom();
+		else {
+			setMicSource("device");
+			startListening();
+		}
 		amHost.current = !!live.current;
 		live.current?.send({
 			t: "claim",
@@ -435,6 +491,7 @@ export default function DailyScrum({ workspaceSlug }: Props) {
 			closeLap(cur);
 			phaseRef.current = next;
 			lastSwitch.current = Date.now();
+			lastAdvance.current = true;
 			setCaption("");
 			heard.current = "";
 			routedField.current = null;
@@ -444,6 +501,7 @@ export default function DailyScrum({ workspaceSlug }: Props) {
 			if (next === END) {
 				amHost.current = false;
 				session.current = null;
+				setMicSource(null);
 				stopListening();
 				setNow(Date.now());
 				window.dispatchEvent(new CustomEvent("school-daily:ended"));
@@ -459,6 +517,7 @@ export default function DailyScrum({ workspaceSlug }: Props) {
 			closeLap(cur);
 			phaseRef.current = key;
 			lastSwitch.current = Date.now();
+			lastAdvance.current = false;
 			setCaption("");
 			heard.current = "";
 			routedField.current = null;
@@ -541,11 +600,14 @@ export default function DailyScrum({ workspaceSlug }: Props) {
 	useEffect(() => {
 		if (!session.current || !amHost.current) return;
 		const ours = mic?.session === session.current;
-		if (!mic || mic.state === "error") {
-			session.current = null;
-			live.current?.send({ t: "claim", phase: phaseRef.current ?? GENERAL, tab: tab.current });
-			startListening();
+		// Gone, failed, or done with our session (it never restarts the same one): this screen's own.
+		if (!mic || mic.state === "error" || (ours && mic.state === "idle")) {
+			toDevice.current();
 			return;
+		}
+		if (ours && mic.state === "listening" && micWait.current) {
+			clearTimeout(micWait.current);
+			micWait.current = null;
 		}
 		setVoiceState(
 			ours && mic.state === "listening"
@@ -554,7 +616,7 @@ export default function DailyScrum({ workspaceSlug }: Props) {
 					? "reconnecting"
 					: "connecting"
 		);
-	}, [mic, startListening]);
+	}, [mic]);
 
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
@@ -707,18 +769,21 @@ export default function DailyScrum({ workspaceSlug }: Props) {
 			phaseRef.current = run.phase;
 			setPhase(run.phase);
 			if (run.host && run.phase !== END && v.canWrite && v.date === v.today) {
-				// This screen ran the daily: take the seat again (same tab, same classroom-mic session).
+				// This screen ran the daily: take the seat again (same tab). The classroom mic is asked
+				// again with a new session: it does not restart one it stopped while this page was away.
 				tab.current = run.tab || tab.current;
-				session.current = run.session;
 				amHost.current = true;
+				if (run.session) askRoom();
 				live.current?.send({
 					t: "claim",
 					phase: run.phase,
 					tab: tab.current,
 					...(session.current ? { listen: session.current, terms: terms30() } : {}),
 				});
-				if (session.current) setVoiceState("connecting");
-				else listenAgain();
+				if (!session.current) {
+					setMicSource("device");
+					listenAgain();
+				}
 			}
 		}
 		keep.current();
@@ -858,6 +923,17 @@ export default function DailyScrum({ workspaceSlug }: Props) {
 							aria-label={VOICE_LABEL[voiceState]}
 							title={VOICE_LABEL[voiceState]}
 						/>
+					)}
+					{micSource && voiceState && voiceState !== "stopped" && (
+						<span
+							class="sd-source"
+							data-source={micSource}
+							role="img"
+							aria-label={SOURCE_LABEL[micSource]}
+							title={SOURCE_LABEL[micSource]}
+						>
+							{micSource === "room" ? <BuildingLibraryIcon /> : <ComputerDesktopIcon />}
+						</span>
 					)}
 					<b class={total > DAILY_LIMIT_MS ? "sd-over" : undefined}>{clock(total)}</b>
 					<span class="sd-muted"> / 15:00</span>

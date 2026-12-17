@@ -36,6 +36,23 @@ describe("voice cues", () => {
 		).toBeNull();
 	});
 
+	it("takes a bare name right after moving on to the next turn, but not a second 以上です", () => {
+		const soon = 60_000 - WEAK_COOLDOWN_MS + 1;
+		expect(cueAction("次、ハルト。", true, members, "u1", soon, 60_000)).toBeNull();
+		expect(cueAction("次、ハルト。", true, members, "u1", soon, 60_000, true)?.to).toBe("u2");
+		expect(cueAction("以上です。", true, members, "u1", soon, 60_000, true)).toBeNull();
+	});
+
+	it("reads a name after a filler at the start (えーと, あの, そしたら)", () => {
+		for (const said of [
+			"えーと、ハルトです",
+			"えーっとハルトです",
+			"あのー、ハルトさんお願いします",
+			"そしたらハルトさんお願いします",
+		])
+			expect(cueAction(said, true, members, "u1", 0, 60_000)?.to, said).toBe("u2");
+	});
+
 	it("reports a cue for the current speaker as no move, keeping the words", () => {
 		expect(cueAction("ハルトです、今日はテスト", true, members, "u2", 0, 60_000)).toEqual({
 			to: null,
